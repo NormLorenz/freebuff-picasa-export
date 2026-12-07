@@ -1,0 +1,15 @@
+{
+  "reference_window_size": [1152, 737],
+  "window_title_contains": "picasa",
+  "tree_region": [8, 88, 235, 632],
+  "tree_row_click_x": 110,
+  "tree_first_folder_row_y": 300,
+  "export_button": { "x": -454, "y": -48, "anchor": "bottom_right" },
+  "export_button_search_region": [630, 650, 790, 730],
+  "dialog_export_button": { "x": 670, "y": 561, "anchor": "top_left" },
+  "dialog_export_search_region": [560, 515, 800, 600],
+  "export_root": "G:/My Drive/Pictures/Export",
+  "settle_seconds": 1.4,
+  "dialog_timeout": 20,
+  "export_timeout": 600
+}
