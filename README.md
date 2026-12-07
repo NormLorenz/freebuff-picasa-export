@@ -22,3 +22,6 @@ TODO: Features I would build next
 3. Specify maximum image dimensions.
 4. Specify JPEG quality.
 5. Select the destination folder.
+6. Only log the folders completed instead of each photo.
+7. Automatically determine the screen coordinates.
+8. Automatically launch the Picasa application and resize to some fixed dimensions
