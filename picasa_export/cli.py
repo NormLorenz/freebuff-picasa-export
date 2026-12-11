@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import argparse
 import logging
+import re
 import sys
 from pathlib import Path
 
 from .config import PROJECT_ROOT, Calibration, ConfigError
 from .driver import ScreenDriver
+from .launcher import START_TIMEOUT, ensure_window
 from .picasa import PicasaApp, PicasaAutomationError
 from .report import human_duration, human_size
 from .runner import DestinationWatcher, ExportRunner
+from .verify import Check, calibration_checks, dialog_check, format_checks
 from .walker import TreeWalker, WalkerError
-from .window import PicasaNotFound, attach
+from .window import PicasaNotFound, WindowResizeError
 
 DEFAULT_REPORTS_DIR = PROJECT_ROOT / "reports"
 
@@ -76,7 +79,39 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="attach to Picasa and check the calibration, but do not export anything",
+        help="open Picasa and report the live geometry, but do not export anything",
+    )
+    parser.add_argument(
+        "--verify",
+        action="store_true",
+        help=(
+            "check that Picasa's buttons and folder rows sit on the coordinates in "
+            "calibration.json (opens the export dialog, then cancels it)"
+        ),
+    )
+    parser.add_argument(
+        "--no-launch",
+        action="store_true",
+        help="attach to an already-running Picasa instead of starting it",
+    )
+    parser.add_argument(
+        "--picasa-exe",
+        type=Path,
+        default=None,
+        help="path to Picasa3.exe (default: registry/standard install locations or PICASA_EXE)",
+    ),
+    parser.add_argument(
+        "--launch-timeout",
+        type=float,
+        default=START_TIMEOUT,
+        help=f"seconds to wait for Picasa's window after starting it (default: {START_TIMEOUT:.0f})",
+    )
+    parser.add_argument(
+        "--window-size",
+        type=_parse_size,
+        default=None,
+        metavar="WxH",
+        help="resize Picasa to this window size (default: calibration reference size)",
     )
     parser.add_argument(
         "-v",
@@ -86,6 +121,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="increase logging verbosity (-v for debug)",
     )
     return parser
+
+
+def _parse_size(text: str) -> tuple[int, int]:
+    match = re.fullmatch(r"\s*(\d+)\s*[xX×]\s*(\d+)\s*", text)
+    if not match:
+        raise argparse.ArgumentTypeError("expected WIDTHxHEIGHT, for example 1152x737")
+    width, height = int(match.group(1)), int(match.group(2))
+    if width < 200 or height < 200:
+        raise argparse.ArgumentTypeError("window size must be at least 200x200")
+    return width, height
 
 
 def _configure_logging(verbosity: int) -> None:
@@ -127,6 +172,52 @@ def calibration_point(app: PicasaApp):
     return app.calibration.export_button.resolve(app.rect())
 
 
+def _verify(app: PicasaApp) -> int:
+    """Report whether the live UI matches every calibrated coordinate."""
+    checks = calibration_checks(app)
+
+    # The dialog's Export button only exists while the dialog is open. Bring it
+    # up without exporting, then cancel it.
+    try:
+        rows = app.find_folder_rows()
+        if not rows:
+            checks.append(
+                Check("export dialog", "fail", "no folder rows visible; cannot open the dialog")
+            )
+        else:
+            app.click_tree_row(rows[0])
+            app.driver.sleep(app.calibration.settle_seconds)
+            app.focus()
+            app.select_all_pictures()
+            app.open_export_dialog()
+            checks.append(dialog_check(app))
+            app.driver.press("escape")
+            app.driver.sleep(0.5)
+            app.clear_selection()
+    except Exception as exc:
+        checks.append(
+            Check(
+                "export dialog",
+                "warn",
+                f"could not open the export dialog to check its button: "
+                f"{type(exc).__name__}: {exc}",
+            )
+        )
+
+    print(format_checks(checks))
+    failures = [check for check in checks if check.failed]
+    if failures:
+        print(
+            "\nThe live window does not match calibration.json; re-run "
+            "`python tools/capture_window.py` and `python tools/crop_templates.py`, "
+            "then update assets/calibration.json.",
+            file=sys.stderr,
+        )
+        return 1
+    print("\nPicasa matches calibration.json.")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
@@ -146,13 +237,32 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     try:
-        window = attach(calibration.window_title_contains)
+        window = ensure_window(
+            launch=not args.no_launch,
+            executable=args.picasa_exe,
+            timeout=args.launch_timeout,
+            title_contains=calibration.window_title_contains,
+        )
     except PicasaNotFound as exc:
         print(f"Picasa not found: {exc}", file=sys.stderr)
         return 2
 
+    size = args.window_size or calibration.reference_window_size
+    try:
+        rect = window.resize(*size)
+    except WindowResizeError as exc:
+        print(f"Could not size Picasa: {exc}", file=sys.stderr)
+        return 2
+    print(
+        f"Picasa window '{window.title}' at ({rect.left}, {rect.top}) "
+        f"sized {rect.width}x{rect.height}"
+    )
+
     app = PicasaApp(window, ScreenDriver(), calibration)
     walker = TreeWalker(app, settle_seconds=calibration.settle_seconds)
+
+    if args.verify:
+        return _verify(app)
 
     if args.dry_run:
         try:

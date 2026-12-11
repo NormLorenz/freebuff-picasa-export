@@ -1,7 +1,8 @@
 # Picasa folder export — usage
 
-Automates an already-running Picasa 3 window to export whole folders, one after
-another, and writes a report of what was exported.
+Starts Picasa 3, sizes its window to 1152×737 (the size `assets/calibration.json`
+was measured on), exports whole folders one after another and writes a report of
+what was exported.
 
 ## Install
 
@@ -11,9 +12,12 @@ pip install -r requirements.txt
 
 ## Run
 
-Picasa must be open, with its folder tree visible and the `Folders` group
-expanded. The run starts at the folder row configured in
-`assets/calibration.json` (`tree_first_folder_row_y`).
+Picasa does not need to be open: the tool launches `Picasa3.exe` when no Picasa
+window exists (pass `--no-launch` to attach to a running one instead, or
+`--picasa-exe <path>` / `PICASA_EXE` to point at a non-standard install). The
+folder tree must be visible with the `Folders` group expanded; the run starts at
+the folder row configured in `assets/calibration.json`
+(`tree_first_folder_row_y`).
 
 ```
 # Proof of concept: export the first two folders only
@@ -24,6 +28,9 @@ python -m picasa_export -v
 
 # Check calibration without exporting anything
 python -m picasa_export --dry-run
+
+# Verify that the buttons and folder rows sit on the calibrated coordinates
+python -m picasa_export --verify
 
 # Export 10 folders starting from a specific tree row, to a different report folder
 python -m picasa_export --limit 10 --start-row-y 317 --reports-dir reports
@@ -81,6 +88,13 @@ pixel-driven at all — they go through the real Win32 menu bar.
 - `assets/calibration.json` — coordinates, measured on a 1152×737 Picasa window
 - `assets/templates/*.png` — `Export` button, dialog `Export` button, folder
   icon (normal/selected), expanded group header
+
+`python -m picasa_export --verify` starts/sizes Picasa, then reports how each
+calibrated coordinate lines up with the live window: window size, tree region,
+tree row click x, the first folder row and the row pitch, the bottom-bar
+`Export` button, and the dialog's `Export` button (the dialog is opened and
+cancelled, nothing is exported). Any `FAIL` means `calibration.json` no longer
+matches this Picasa window.
 
 If Picasa's window size or UI scaling changes, recapture the screenshot and
 re-crop the templates:

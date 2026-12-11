@@ -10,7 +10,7 @@ Specifically, the code should walk through the folders structure (approximately 
 The Picasa application looks something like this:
 ![alt text](<Screenshot 2026-12-06 192116.png>)
 
-Assume that Picasa is already running.
+Launch Picasa from the application and resize its window to 1152×737 before automating it.
 Run tests to export the first two folders only.
 Generate a report of exported photographs and errors.
 
@@ -24,4 +24,3 @@ TODO: Features I would build next
 5. Select the destination folder.
 6. Only log the folders completed instead of each photo.
 7. Automatically determine the screen coordinates.
-8. Automatically launch the Picasa application and resize to some fixed dimensions
