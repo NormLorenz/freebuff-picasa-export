@@ -70,9 +70,9 @@ already appends the folder name).
 
 Each run writes three files into `reports/`:
 
-- `export_report_<timestamp>.md` — summary, per-folder table, errors, photo list
-- `export_report_<timestamp>.csv` — one row per exported photo (plus rows for
-  folders that produced no files or failed)
+- `export_report_<timestamp>.md` — summary, per-folder table, errors
+- `export_report_<timestamp>.csv` — one row per folder (status, file count,
+  size, duration, error)
 - `export_report_<timestamp>.json` — the same data for other tooling
 
 Exported photos are attributed to a folder by diffing the export root before and

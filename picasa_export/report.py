@@ -1,4 +1,4 @@
-"""Export report: per-folder results, exported photographs and errors."""
+"""Export report: one result per folder, with totals and errors."""
 
 from __future__ import annotations
 
@@ -9,7 +9,6 @@ from datetime import datetime
 from pathlib import Path
 
 STATUS_LABELS = {"ok": "exported", "empty": "no files", "error": "error"}
-MAX_INLINE_FILES = 200
 
 
 def human_size(size: int) -> str:
@@ -34,14 +33,6 @@ class FileRecord:
     relative: Path
     size: int
     modified: float
-
-    @property
-    def modified_text(self) -> str:
-        return datetime.fromtimestamp(self.modified).strftime("%Y-%m-%d %H:%M:%S")
-
-    @property
-    def relative_text(self) -> str:
-        return self.relative.as_posix()
 
 
 @dataclass
@@ -132,15 +123,6 @@ class RunReport:
                     "bytes": folder.total_bytes,
                     "duration_seconds": round(folder.duration, 2),
                     "error": folder.error,
-                    "files": [
-                        {
-                            "path": str(record.path),
-                            "relative_path": record.relative_text,
-                            "size": record.size,
-                            "modified": record.modified_text,
-                        }
-                        for record in folder.files
-                    ],
                 }
                 for folder in self.folders
             ],
@@ -188,61 +170,23 @@ class RunReport:
             for note in self.notes:
                 lines.append(f"- {note}")
             lines.append("")
-
-        if self.file_count:
-            lines.append("## Exported photographs")
-            lines.append("")
-            if self.file_count <= MAX_INLINE_FILES:
-                lines.append("| Folder | File | Size | Modified |")
-                lines.append("|--------|------|-----:|----------|")
-                for folder in self.folders:
-                    for record in folder.files:
-                        lines.append(
-                            f"| {folder.display_name} | {record.path.name} | "
-                            f"{human_size(record.size)} | {record.modified_text} |"
-                        )
-            else:
-                lines.append(
-                    f"{self.file_count} files were exported; the full list is in the "
-                    "accompanying CSV/JSON report."
-                )
-            lines.append("")
         return "\n".join(lines)
 
     # ------------------------------------------------------------------ csv
     def csv_rows(self) -> list[dict[str, object]]:
-        rows: list[dict[str, object]] = []
-        for folder in self.folders:
-            if not folder.files:
-                rows.append(
-                    {
-                        "folder_index": folder.index,
-                        "folder": folder.display_name,
-                        "row_y": folder.row_y,
-                        "status": STATUS_LABELS.get(folder.status, folder.status),
-                        "file": "",
-                        "relative_path": "",
-                        "size_bytes": 0,
-                        "modified": "",
-                        "error": folder.error or "",
-                    }
-                )
-                continue
-            for record in folder.files:
-                rows.append(
-                    {
-                        "folder_index": folder.index,
-                        "folder": folder.display_name,
-                        "row_y": folder.row_y,
-                        "status": STATUS_LABELS.get(folder.status, folder.status),
-                        "file": record.path.name,
-                        "relative_path": record.relative_text,
-                        "size_bytes": record.size,
-                        "modified": record.modified_text,
-                        "error": folder.error or "",
-                    }
-                )
-        return rows
+        return [
+            {
+                "folder_index": folder.index,
+                "folder": folder.display_name,
+                "row_y": folder.row_y,
+                "status": STATUS_LABELS.get(folder.status, folder.status),
+                "file_count": len(folder.files),
+                "size_bytes": folder.total_bytes,
+                "duration_seconds": round(folder.duration, 2),
+                "error": folder.error or "",
+            }
+            for folder in self.folders
+        ]
 
     # ------------------------------------------------------------------ files
     def write(self, directory: Path, stem: str | None = None) -> dict[str, Path]:
@@ -263,10 +207,9 @@ class RunReport:
             "folder",
             "row_y",
             "status",
-            "file",
-            "relative_path",
+            "file_count",
             "size_bytes",
-            "modified",
+            "duration_seconds",
             "error",
         ]
         with csv_path.open("w", encoding="utf-8-sig", newline="") as handle:

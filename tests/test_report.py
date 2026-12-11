@@ -63,25 +63,28 @@ def test_totals(tmp_path: Path) -> None:
     assert report.error_count == 1
 
 
-def test_markdown_contains_folders_errors_and_photos(tmp_path: Path) -> None:
+def test_markdown_lists_folders_and_errors_only(tmp_path: Path) -> None:
     text = make_report(tmp_path).markdown()
     assert "# Picasa export report" in text
     assert "| 1 | 2017_12_02 | 1 |" in text
     assert "## Errors and warnings" in text
     assert "ExportDialogTimeout" in text
-    assert "## Exported photographs" in text
-    assert "001-IMG.jpg" in text
+    assert "001-IMG.jpg" not in text
+    assert "## Exported photographs" not in text
     assert "folder tree ended" in text
 
 
-def test_csv_has_one_row_per_file_plus_empty_folders(tmp_path: Path) -> None:
+def test_csv_has_one_row_per_folder(tmp_path: Path) -> None:
     report = make_report(tmp_path)
     rows = report.csv_rows()
     assert len(rows) == 3
     assert rows[0]["folder"] == "2017_12_02"
+    assert rows[0]["file_count"] == 1
     assert rows[0]["size_bytes"] == 2048
-    assert rows[1]["file"] == ""
+    assert rows[1]["status"] == "no files"
+    assert rows[1]["file_count"] == 0
     assert rows[2]["status"] == "error"
+    assert "relative_path" not in rows[0]
 
 
 def test_write_creates_markdown_csv_and_json(tmp_path: Path) -> None:
@@ -95,7 +98,9 @@ def test_write_creates_markdown_csv_and_json(tmp_path: Path) -> None:
     data = json.loads(paths["json"].read_text(encoding="utf-8"))
     assert data["totals"]["files"] == 1
     assert data["totals"]["errors"] == 1
-    assert data["folders"][0]["files"][0]["relative_path"] == "2017_12_02/001-IMG.jpg"
+    assert data["folders"][0]["file_count"] == 1
+    assert data["folders"][0]["bytes"] == 2048
+    assert "files" not in data["folders"][0]
 
 
 def test_size_and_duration_formatting() -> None:
