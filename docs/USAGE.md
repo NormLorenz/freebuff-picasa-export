@@ -13,7 +13,8 @@ pip install -r requirements.txt
 ## Run
 
 Picasa does not need to be open: the tool launches `Picasa3.exe` when no Picasa
-window exists (pass `--no-launch` to attach to a running one instead, or
+window exists and closes it again after the last folder has been exported (pass
+`--no-launch` to attach to a running one and leave it open instead, or
 `--picasa-exe <path>` / `PICASA_EXE` to point at a non-standard install). The
 folder tree must be visible with the `Folders` group expanded; the run starts at
 the folder row configured in `assets/calibration.json`

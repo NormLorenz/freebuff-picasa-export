@@ -20,6 +20,10 @@ class WindowResizeError(RuntimeError):
     """Raised when Picasa's window cannot be resized to the requested size."""
 
 
+class WindowCloseError(RuntimeError):
+    """Raised when Picasa does not exit after being asked to close."""
+
+
 @dataclass
 class PicasaWindow:
     """Thin wrapper around the top-level Picasa window."""
@@ -92,6 +96,28 @@ class PicasaWindow:
                 max(200, round(requested[1] * height / rect.height)),
             )
 
+    def close(self, timeout: float = 15.0) -> None:
+        """Ask Picasa to exit and wait for its process to end.
+
+        The main window is sent a normal ``WM_CLOSE``, the same message the X
+        button sends, so Picasa shuts down exactly as it would by hand.  The
+        process is never killed: a run that ends while Picasa is still writing
+        to the export folder would corrupt the copy.
+        """
+        pid = _process_id(self.handle)
+        try:
+            self.handle.close()
+        except Exception as exc:
+            raise WindowCloseError(
+                f"could not ask Picasa to close: {type(exc).__name__}: {exc}"
+            ) from exc
+
+        deadline = time.monotonic() + timeout
+        while _process_alive(pid) and time.monotonic() < deadline:
+            time.sleep(0.25)
+        if _process_alive(pid):
+            raise WindowCloseError(f"Picasa did not exit within {timeout:.0f}s")
+
     def focus(self) -> None:
         """Bring Picasa to the foreground and verify Windows agreed.
 
@@ -133,6 +159,22 @@ def _desktop_windows() -> list:
             "pywinauto is required for window discovery; run `pip install -r requirements.txt`"
         ) from exc
     return list(Desktop(backend="uia").windows())
+
+
+def _process_alive(pid: int) -> bool:
+    """Whether a process is still running (``True`` when it cannot be checked)."""
+    if not pid:
+        return True
+    kernel32 = ctypes.windll.kernel32
+    SYNCHRONIZE = 0x00100000
+    WAIT_OBJECT_0 = 0
+    handle = kernel32.OpenProcess(SYNCHRONIZE, False, int(pid))
+    if not handle:
+        return False
+    try:
+        return kernel32.WaitForSingleObject(handle, 0) != WAIT_OBJECT_0
+    finally:
+        kernel32.CloseHandle(handle)
 
 
 def _process_image_name(pid: int) -> str:

@@ -4,7 +4,7 @@ import pytest
 
 from picasa_export import window as window_module
 from picasa_export.config import Rect
-from picasa_export.window import PicasaNotFound, attach
+from picasa_export.window import PicasaNotFound, PicasaWindow, WindowCloseError, attach
 
 
 class _Info:
@@ -17,12 +17,16 @@ class _Window:
         self.title = title
         self.element_info = _Info(pid)
         self.box = box
+        self.close_requests = 0
 
     def window_text(self) -> str:
         return self.title
 
     def rectangle(self) -> Rect:
         return self.box
+
+    def close(self) -> None:
+        self.close_requests += 1
 
 
 def _setup(monkeypatch, windows: list[_Window], processes: dict[int, str]) -> None:
@@ -60,3 +64,21 @@ def test_attach_reports_when_picasa_is_not_running(monkeypatch) -> None:
     _setup(monkeypatch, [terminal], {10: "bash.exe"})
     with pytest.raises(PicasaNotFound, match="picasa3.exe"):
         attach()
+
+
+def test_close_asks_picasa_to_exit_and_waits_for_the_process(monkeypatch) -> None:
+    handle = _Window("Picasa 3", 20, Rect(0, 0, 1152, 737))
+    monkeypatch.setattr(window_module, "_process_alive", lambda pid: False)
+    PicasaWindow(handle).close()
+    assert handle.close_requests == 1
+
+
+def test_close_reports_when_picasa_keeps_running(monkeypatch) -> None:
+    handle = _Window("Picasa 3", 20, Rect(0, 0, 1152, 737))
+    monkeypatch.setattr(window_module, "_process_alive", lambda pid: True)
+    ticks = iter([0.0, 100.0])
+    monkeypatch.setattr(window_module.time, "monotonic", lambda: next(ticks))
+    monkeypatch.setattr(window_module.time, "sleep", lambda _seconds: None)
+    with pytest.raises(WindowCloseError, match="did not exit"):
+        PicasaWindow(handle).close(timeout=5)
+    assert handle.close_requests == 1

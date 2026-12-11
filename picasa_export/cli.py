@@ -16,7 +16,7 @@ from .report import human_duration, human_size
 from .runner import DestinationWatcher, ExportRunner
 from .verify import Check, calibration_checks, dialog_check, format_checks
 from .walker import TreeWalker, WalkerError
-from .window import PicasaNotFound, WindowResizeError
+from .window import PicasaNotFound, WindowCloseError, WindowResizeError
 
 DEFAULT_REPORTS_DIR = PROJECT_ROOT / "reports"
 
@@ -92,7 +92,10 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--no-launch",
         action="store_true",
-        help="attach to an already-running Picasa instead of starting it",
+        help=(
+            "attach to an already-running Picasa instead of starting it, and "
+            "leave it open when the run ends"
+        ),
     )
     parser.add_argument(
         "--picasa-exe",
@@ -300,10 +303,10 @@ def main(argv: list[str] | None = None) -> int:
         print("Interrupted by user.", file=sys.stderr)
         return 130
     finally:
-        try:
-            app.focus()
-        except Exception:
-            pass
+        # Picasa was opened for this run, so close it once the last folder is
+        # done.  --no-launch attaches to a Picasa the user owns, which stays open.
+        if not args.no_launch:
+            _close_picasa(window)
 
     paths = report.write(args.reports_dir)
     print("")
@@ -317,6 +320,20 @@ def main(argv: list[str] | None = None) -> int:
     print(f"CSV:    {paths['csv']}")
     print(f"JSON:   {paths['json']}")
     return 1 if report.error_count else 0
+
+
+def _close_picasa(window) -> None:
+    """Close Picasa after the exports (a normal WM_CLOSE, never a kill)."""
+    print("Closing Picasa ...")
+    try:
+        window.close()
+    except WindowCloseError as exc:
+        print(f"Warning: Picasa was left open: {exc}", file=sys.stderr)
+    except Exception as exc:  # pragma: no cover - depends on live UI
+        print(
+            f"Warning: Picasa was left open: {type(exc).__name__}: {exc}",
+            file=sys.stderr,
+        )
 
 
 def _report_no_rows() -> int:

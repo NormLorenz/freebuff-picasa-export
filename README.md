@@ -10,7 +10,7 @@ Specifically, the code should walk through the folders structure (approximately 
 The Picasa application looks something like this:
 ![alt text](<Screenshot 2026-12-06 192116.png>)
 
-Launch Picasa from the application and resize its window to 1152×737 before automating it.
+Launch Picasa from the application, resize its window to 1152×737 before automating it, and close it once the exports finish.
 Run tests to export the first two folders only.
 Generate a report of exported photographs and errors.
 
