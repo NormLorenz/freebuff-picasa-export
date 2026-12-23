@@ -1,10 +1,35 @@
-# Picasa folder export
+# Picasa Folder Export
 
-Windows GUI automation that drives **Google Picasa 3** through its own interface
-to export whole folders of photos and videos — no file-system tricks, no library
-hacks. The tool launches Picasa, sizes its window, walks the folder tree one
-folder at a time, exports each folder with Picasa's own export dialog, and writes
-a report of what was exported.
+This is a Windows GUI automation tool. It drives **Google Picasa 3** through its
+own interface. It moves through the folders, selects all photos in each folder,
+and uses the Picasa built-in 'Save' (Ctrl+S) action. It also updates the caption
+at the bottom of some photos. Steps 2 through 7 do not touch the file system
+directly.
+
+The application is written in Python. Starting from the root folder
+`G:\My Drive\Pictures\Picasa`, it does these steps:
+
+1. Go through the root folder and delete all empty folders (including folders
+   that have only `.picasa.ini` and `.picasaoriginals` files).
+2. Open the Picasa application and resize it to the correct dimensions (see the
+   picture below, which is used for calibration).
+3. Go to the top of the Picasa 'Folders' section and select the topmost folder.
+4. Right-click 'Select All Pictures'.
+5. If the Save action is not greyed out, click the 'Save (Ctrl+S)' action.
+6. Move down one folder and repeat steps 4 and 5 for about 341 folders, until
+   you reach the bottom.
+7. Close the Picasa application.
+8. Go through the root folder and delete all `.picasa.ini` and `.picasaoriginals`
+   files.
+9. Go through the root folder and add, update or delete a caption at the bottom
+   of each photo, based on the caption attribute. This step may need a database
+   that stores each photo and its caption. The database lets the tool see when a
+   caption is added, changed or deleted, so it can decide whether to add, update
+   or remove the caption, or do nothing.
+10. Report the results of all the operations above in a CSV file.
+
+Also create several tests that use the top five Picasa folders using and the root
+folder `G:\My Drive\Pictures\Export`.
 
 ![Picasa window used for calibration](<Screenshot 2026-12-06 192116.png>)
 
