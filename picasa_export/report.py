@@ -1,221 +1,81 @@
-"""Export report: one result per folder, with totals and errors."""
+"""CSV report for all operations."""
 
 from __future__ import annotations
 
 import csv
-import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-STATUS_LABELS = {"ok": "exported", "empty": "no files", "error": "error"}
-
-
-def human_size(size: int) -> str:
-    value = float(size)
-    for unit in ("B", "KB", "MB", "GB", "TB"):
-        if value < 1024 or unit == "TB":
-            return f"{value:.0f} {unit}" if unit == "B" else f"{value:.1f} {unit}"
-        value /= 1024
-    return f"{value:.1f} TB"
-
-
-def human_duration(seconds: float) -> str:
-    if seconds < 60:
-        return f"{seconds:.1f}s"
-    minutes, rest = divmod(seconds, 60)
-    return f"{int(minutes)}m {rest:04.1f}s"
-
-
-@dataclass(frozen=True)
-class FileRecord:
-    path: Path
-    relative: Path
-    size: int
-    modified: float
+FIELDNAMES = [
+    "timestamp",
+    "step",
+    "folder",
+    "file",
+    "action",
+    "status",
+    "detail",
+]
 
 
 @dataclass
-class FolderResult:
-    index: int
+class ReportRow:
+    timestamp: str
+    step: str
     folder: str
-    row_y: int | None
+    file: str
+    action: str
     status: str
-    files: list[FileRecord]
-    duration: float
-    label: str = ""
-    error: str | None = None
-
-    @property
-    def total_bytes(self) -> int:
-        return sum(record.size for record in self.files)
-
-    @property
-    def display_name(self) -> str:
-        return self.folder or self.label or f"folder {self.index}"
+    detail: str
 
 
-@dataclass
-class RunReport:
-    export_root: Path
-    started: datetime = field(default_factory=datetime.now)
-    finished: datetime | None = None
-    folders: list[FolderResult] = field(default_factory=list)
-    notes: list[str] = field(default_factory=list)
+class Report:
+    """Collect report rows and write them to a timestamped CSV file."""
 
-    def finish(self) -> None:
-        self.finished = datetime.now()
+    def __init__(self) -> None:
+        self.rows: list[ReportRow] = []
 
-    # ------------------------------------------------------------------ totals
-    @property
-    def all_files(self) -> list[FileRecord]:
-        return [record for folder in self.folders for record in folder.files]
+    def add(
+        self,
+        step: int | str,
+        action: str,
+        status: str = "ok",
+        folder: str = "",
+        file: str = "",
+        detail: str = "",
+    ) -> ReportRow:
+        row = ReportRow(
+            timestamp=datetime.now().isoformat(timespec="seconds"),
+            step=str(step),
+            folder=folder,
+            file=file,
+            action=action,
+            status=status,
+            detail=detail,
+        )
+        self.rows.append(row)
+        return row
 
-    @property
-    def file_count(self) -> int:
-        return len(self.all_files)
+    def count(self, status: str | None = None) -> int:
+        if status is None:
+            return len(self.rows)
+        return sum(1 for row in self.rows if row.status == status)
 
-    @property
-    def byte_count(self) -> int:
-        return sum(folder.total_bytes for folder in self.folders)
+    def has_failures(self) -> bool:
+        return any(row.status == "failed" for row in self.rows)
 
-    @property
-    def error_count(self) -> int:
-        return sum(1 for folder in self.folders if folder.status == "error")
-
-    @property
-    def empty_count(self) -> int:
-        return sum(1 for folder in self.folders if folder.status == "empty")
-
-    @property
-    def ok_count(self) -> int:
-        return sum(1 for folder in self.folders if folder.status == "ok")
-
-    @property
-    def duration_seconds(self) -> float:
-        start = self.started
-        end = self.finished or datetime.now()
-        return max(0.0, (end - start).total_seconds())
-
-    def as_dict(self) -> dict:
-        return {
-            "export_root": str(self.export_root),
-            "started": self.started.isoformat(timespec="seconds"),
-            "finished": self.finished.isoformat(timespec="seconds") if self.finished else None,
-            "duration_seconds": round(self.duration_seconds, 2),
-            "totals": {
-                "folders": len(self.folders),
-                "exported_folders": self.ok_count,
-                "empty_folders": self.empty_count,
-                "errors": self.error_count,
-                "files": self.file_count,
-                "bytes": self.byte_count,
-            },
-            "folders": [
-                {
-                    "index": folder.index,
-                    "folder": folder.folder,
-                    "label": folder.label,
-                    "row_y": folder.row_y,
-                    "status": folder.status,
-                    "status_label": STATUS_LABELS.get(folder.status, folder.status),
-                    "file_count": len(folder.files),
-                    "bytes": folder.total_bytes,
-                    "duration_seconds": round(folder.duration, 2),
-                    "error": folder.error,
-                }
-                for folder in self.folders
-            ],
-            "notes": self.notes,
-        }
-
-    # ------------------------------------------------------------------ markdown
-    def markdown(self) -> str:
-        lines: list[str] = ["# Picasa export report", ""]
-        lines.append(f"- Started: {self.started.strftime('%Y-%m-%d %H:%M:%S')}")
-        if self.finished:
-            lines.append(f"- Finished: {self.finished.strftime('%Y-%m-%d %H:%M:%S')}")
-        lines.append(f"- Duration: {human_duration(self.duration_seconds)}")
-        lines.append(f"- Export root: `{self.export_root}`")
-        lines.append(f"- Folders processed: {len(self.folders)}")
-        lines.append(f"- Folders exported: {self.ok_count}")
-        lines.append(f"- Folders with no exported files: {self.empty_count}")
-        lines.append(f"- Errors: {self.error_count}")
-        lines.append(f"- Photographs exported: {self.file_count} ({human_size(self.byte_count)})")
-        lines.append("")
-
-        lines.append("## Folders")
-        lines.append("")
-        lines.append("| # | Folder | Photos | Size | Duration | Status |")
-        lines.append("|---|--------|-------:|-----:|---------:|--------|")
-        for folder in self.folders:
-            lines.append(
-                f"| {folder.index} | {folder.display_name} | {len(folder.files)} | "
-                f"{human_size(folder.total_bytes)} | {human_duration(folder.duration)} | "
-                f"{STATUS_LABELS.get(folder.status, folder.status)} |"
-            )
-        lines.append("")
-
-        if self.error_count or self.empty_count:
-            lines.append("## Errors and warnings")
-            lines.append("")
-            for folder in self.folders:
-                if folder.error:
-                    lines.append(f"- Folder {folder.index} ({folder.display_name}): {folder.error}")
-            lines.append("")
-
-        if self.notes:
-            lines.append("## Run notes")
-            lines.append("")
-            for note in self.notes:
-                lines.append(f"- {note}")
-            lines.append("")
-        return "\n".join(lines)
-
-    # ------------------------------------------------------------------ csv
-    def csv_rows(self) -> list[dict[str, object]]:
-        return [
-            {
-                "folder_index": folder.index,
-                "folder": folder.display_name,
-                "row_y": folder.row_y,
-                "status": STATUS_LABELS.get(folder.status, folder.status),
-                "file_count": len(folder.files),
-                "size_bytes": folder.total_bytes,
-                "duration_seconds": round(folder.duration, 2),
-                "error": folder.error or "",
-            }
-            for folder in self.folders
-        ]
-
-    # ------------------------------------------------------------------ files
-    def write(self, directory: Path, stem: str | None = None) -> dict[str, Path]:
-        directory = Path(directory)
-        directory.mkdir(parents=True, exist_ok=True)
-        stamp = (self.started or datetime.now()).strftime("%Y%m%d_%H%M%S")
-        stem = stem or f"export_report_{stamp}"
-
-        markdown_path = directory / f"{stem}.md"
-        csv_path = directory / f"{stem}.csv"
-        json_path = directory / f"{stem}.json"
-
-        markdown_path.write_text(self.markdown(), encoding="utf-8")
-
-        rows = self.csv_rows()
-        fieldnames = [
-            "folder_index",
-            "folder",
-            "row_y",
-            "status",
-            "file_count",
-            "size_bytes",
-            "duration_seconds",
-            "error",
-        ]
-        with csv_path.open("w", encoding="utf-8-sig", newline="") as handle:
-            writer = csv.DictWriter(handle, fieldnames=fieldnames)
+    def write(self, reports_dir: str | Path, timestamp: datetime | None = None) -> Path:
+        reports_dir = Path(reports_dir)
+        reports_dir.mkdir(parents=True, exist_ok=True)
+        stamp = (timestamp or datetime.now()).strftime("%Y%m%d_%H%M%S")
+        path = reports_dir / f"report_{stamp}.csv"
+        counter = 1
+        while path.exists():
+            path = reports_dir / f"report_{stamp}_{counter}.csv"
+            counter += 1
+        with path.open("w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=FIELDNAMES)
             writer.writeheader()
-            writer.writerows(rows)
-
-        json_path.write_text(json.dumps(self.as_dict(), indent=2), encoding="utf-8")
-        return {"markdown": markdown_path, "csv": csv_path, "json": json_path}
+            for row in self.rows:
+                writer.writerow(row.__dict__)
+        return path
