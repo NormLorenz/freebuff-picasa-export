@@ -131,4 +131,5 @@ without stacking bands or touching the original photo area.
 
 - Check the real Picasa window positions on this PC and adjust `--layout`.
 - Test steps 2 to 7 with a real Picasa 3 window.
+- Remove the .picasaoriginals entries from the database.
 
