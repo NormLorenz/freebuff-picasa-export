@@ -30,8 +30,8 @@ def test_readme_paths_and_top_five_folders():
 
 def test_scale_point_uses_window_size():
     layout = load_layout()
-    assert scale_point(Point(100, 200), 0, 0, 1131, 724, layout) == (100, 200)
-    assert scale_point(Point(100, 200), 10, 20, 2262, 1448, layout) == (210, 420)
+    assert scale_point(Point(100, 200), 0, 0, 1124, 722, layout) == (100, 200)
+    assert scale_point(Point(100, 200), 10, 20, 2248, 1444, layout) == (210, 420)
 
 
 def test_load_layout_overrides_fields(tmp_path: Path):
@@ -50,7 +50,7 @@ def test_load_layout_overrides_fields(tmp_path: Path):
     assert layout.first_folder == Point(80, 300)
     assert layout.select_all_menu_offset == Point(30, 12)
     assert layout.save_min_colorful_pixels == 90
-    assert layout.window_width == 1131
+    assert layout.window_width == 1124
 
     bad = tmp_path / "bad.json"
     bad.write_text(json.dumps({"unknown_field": 1}), encoding="utf-8")

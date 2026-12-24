@@ -1,13 +1,13 @@
 """Calibrated positions of Picasa 3 controls.
 
-The values come from ``Screenshot 2026-12-06 192116.png`` (1131 x 724 pixels).
+The values come from ``Screenshot 2026-12-24 061943.png`` (1124 x 722 pixels).
 They are in pixel space of that window.  At run time each point is scaled to
 the real window size, so a different DPI does not move the clicks.
 
 A layout file (JSON) can override any field.  Example::
 
     {
-      "first_folder": {"x": 85, "y": 294},
+      "first_folder": {"x": 85, "y": 163},
       "select_all_menu_offset": {"x": 46, "y": 18},
       "save_min_colorful_pixels": 60
     }
@@ -20,8 +20,8 @@ from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any
 
-REFERENCE_WIDTH = 1131
-REFERENCE_HEIGHT = 724
+REFERENCE_WIDTH = 1124
+REFERENCE_HEIGHT = 722
 WINDOW_TITLE = "Picasa 3"
 
 
@@ -38,20 +38,21 @@ class PicasaLayout:
     window_height: int = REFERENCE_HEIGHT
 
     # "Folders (341)" header and the first folder row in the left tree.
-    folders_header: Point = Point(50, 274)
-    first_folder: Point = Point(85, 294)
+    folders_header: Point = Point(50, 141)
+    first_folder: Point = Point(85, 163)
 
     # Right-click inside the photo area, then click the context menu item.
-    photo_right_click: Point = Point(545, 420)
+    photo_right_click: Point = Point(600, 430)
     select_all_menu_offset: Point = Point(46, 18)
 
     # "Save (Ctrl+S)" floppy icon in the folder toolbar.
-    save_icon_center: Point = Point(402, 152)
+    # In the screenshot the icon is disabled (grey-blue): 59 colourful pixels.
+    save_icon_center: Point = Point(418, 154)
     save_icon_half_width: int = 12
     save_icon_half_height: int = 12
     # The icon has colour when enabled.  It is grey when disabled.
     save_color_difference: int = 25
-    save_min_colorful_pixels: int = 60
+    save_min_colorful_pixels: int = 90
 
 
 def _parse_point(value: Any, default: Point) -> Point:
