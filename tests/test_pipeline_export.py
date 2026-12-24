@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from conftest import FakePicasaDriver
+from conftest import FakePicasaDriver, set_photo_caption
 
 from picasa_export.calibration import Point
 from picasa_export.config import TOP_FIVE_FOLDERS
@@ -109,13 +109,12 @@ def test_second_run_keeps_captions_and_detects_changes(export_root: Path, tmp_pa
     with Image.open(photo_a) as image:
         assert image.height == height_after_first
 
-    # A new Picasa export changes one caption and removes another.
-    (export_root / TOP_FIVE_FOLDERS[0] / ".picasa.ini").write_text(
-        "[a.jpg]\ncaption=A new caption for the lake\n", encoding="utf-8"
+    # A new Picasa save changes one Title and removes another.
+    set_photo_caption(
+        export_root / TOP_FIVE_FOLDERS[0] / "a.jpg",
+        "A new caption for the lake",
     )
-    (export_root / TOP_FIVE_FOLDERS[4] / ".picasa.ini").write_text(
-        "[e.jpg]\ncaption=\n", encoding="utf-8"
-    )
+    set_photo_caption(export_root / TOP_FIVE_FOLDERS[4] / "e.jpg", None)
     third = run_pipeline(config, driver=FakePicasaDriver(), timestamp=datetime(2026, 12, 23, 10, 10, 0))
     assert sum(1 for r in third.report.rows if r.action == "update_caption") == 1
     assert sum(1 for r in third.report.rows if r.action == "delete_caption") == 1

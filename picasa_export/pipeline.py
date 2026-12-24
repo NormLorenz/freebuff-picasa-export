@@ -22,7 +22,7 @@ from .filesystem import (
     relative_key,
 )
 from .gui import PicasaDriver, PicasaGui
-from .picasa_ini import harvest_ini_captions
+from .photo_metadata import harvest_photo_captions
 from .report import Report
 
 
@@ -166,15 +166,15 @@ def run_pipeline(
 
     # Steps 8 and 9 share the caption database.
     with CaptionDatabase(config.db_path) as database:
-        # Step 8a: keep captions from .picasa.ini before deleting the files.
-        stats = harvest_ini_captions(root, database)
+        # Step 8a: read the Title (caption) from each photo file.
+        stats = harvest_photo_captions(root, database)
         report.add(
             8,
             "harvest_captions",
             "ok",
             detail=(
-                f"{stats['files']} ini file(s), {stats['updated']} caption(s), "
-                f"{stats['cleared']} cleared"
+                f"{stats['photos']} photo(s), {stats['updated']} caption(s), "
+                f"{stats['cleared']} without caption"
             ),
         )
 

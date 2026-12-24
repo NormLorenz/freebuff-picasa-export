@@ -2,10 +2,14 @@ from pathlib import Path
 
 from PIL import Image
 
-from conftest import make_photo
+from conftest import add_iptc_caption, make_photo
 
 from picasa_export.captions import sync_captions
 from picasa_export.database import CaptionDatabase
+from picasa_export.photo_metadata import (
+    harvest_photo_captions,
+    read_photo_caption,
+)
 from picasa_export.report import Report
 
 
@@ -71,21 +75,36 @@ def test_photo_without_caption_or_record_is_untouched(tmp_path: Path):
     assert photo.read_bytes() == original_bytes
 
 
-def test_empty_caption_value_means_no_caption(tmp_path: Path):
+def test_photo_without_embedded_title_means_no_caption(tmp_path: Path):
     root = tmp_path / "Export"
     photo = make_photo(root / "folder" / "photo.jpg")
-    write_ini = root / "folder" / ".picasa.ini"
-    write_ini.write_text("[photo.jpg]\ncaption=\n", encoding="utf-8")
-
-    from picasa_export.picasa_ini import harvest_ini_captions
 
     with CaptionDatabase(tmp_path / "captions.db") as db:
-        harvest_ini_captions(root, db)
+        harvest_photo_captions(root, db)
         assert db.get("folder/photo.jpg").desired_caption is None
         assert sync_captions(root, db) == []
 
     with Image.open(photo) as image:
         assert image.size == (320, 240)
+
+
+def test_embedded_title_survives_caption_render(tmp_path: Path):
+    root = tmp_path / "Export"
+    photo = make_photo(root / "folder" / "xmp.jpg", caption="Lake day")
+    iptc_photo = make_photo(root / "folder" / "iptc.jpg")
+    add_iptc_caption(iptc_photo, "IPTC title")
+
+    with CaptionDatabase(tmp_path / "captions.db") as db:
+        harvest_photo_captions(root, db)
+        results = sync_captions(root, db)
+        assert {r.action for r in results} == {"add"}
+        assert read_photo_caption(photo) == "Lake day"
+        assert read_photo_caption(iptc_photo) == "IPTC title"
+
+        stats = harvest_photo_captions(root, db)
+        assert stats == {"photos": 2, "updated": 2, "cleared": 0}
+        assert db.get("folder/xmp.jpg").desired_caption == "Lake day"
+        assert db.get("folder/iptc.jpg").desired_caption == "IPTC title"
 
 
 def test_missing_photo_is_reported_and_kept_in_database(tmp_path: Path):

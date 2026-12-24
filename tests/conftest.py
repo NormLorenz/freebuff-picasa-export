@@ -7,6 +7,8 @@ The tests use the ``Export`` root and the top five Picasa folder names from
 
 from __future__ import annotations
 
+import html
+import struct
 from pathlib import Path
 
 import pytest
@@ -17,9 +19,67 @@ from picasa_export.config import TOP_FIVE_FOLDERS
 from picasa_export.gui import PicasaDriver
 
 
-def make_photo(path: Path, size=(320, 240), color=(90, 140, 200)) -> Path:
+def xmp_with_title(title: str) -> bytes:
+    escaped = html.escape(title, quote=False)
+    return (
+        '<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>'
+        '<x:xmpmeta xmlns:x="adobe:ns:meta/">'
+        '<rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">'
+        '<rdf:Description rdf:about="" '
+        'xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        f'<dc:description><rdf:Alt><rdf:li xml:lang="x-default">{escaped}'
+        '</rdf:li></rdf:Alt></dc:description>'
+        '</rdf:Description></rdf:RDF></x:xmpmeta>'
+        '<?xpacket end="w"?>'
+    ).encode("utf-8")
+
+
+def make_photo(
+    path: Path,
+    size=(320, 240),
+    color=(90, 140, 200),
+    caption: str | None = None,
+) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    Image.new("RGB", size, color).save(path, format="JPEG", quality=90)
+    kwargs = {"quality": 90}
+    if caption is not None:
+        kwargs["xmp"] = xmp_with_title(caption)
+    Image.new("RGB", size, color).save(path, format="JPEG", **kwargs)
+    return path
+
+
+def set_photo_caption(path: Path, caption: str | None) -> Path:
+    """Rewrite the photo with a new Title, keeping the pixels."""
+    with Image.open(path) as opened:
+        opened.load()
+        exif = opened.info.get("exif")
+        image = opened.copy()
+    kwargs = {"quality": 90}
+    if exif:
+        kwargs["exif"] = exif
+    if caption is not None:
+        kwargs["xmp"] = xmp_with_title(caption)
+    image.save(path, format="JPEG", **kwargs)
+    return path
+
+
+def add_iptc_caption(path: Path, caption: str) -> Path:
+    """Insert an IPTC Caption/Abstract (2:120) segment into a JPEG."""
+    value = caption.encode("utf-8")
+    iptc = b"\x1c\x02\x78" + struct.pack(">H", len(value)) + value
+    if len(iptc) % 2:
+        iptc += b"\x00"
+    block = (
+        b"8BIM"
+        + struct.pack(">H", 0x0404)
+        + b"\x00\x00"
+        + struct.pack(">I", len(iptc))
+        + iptc
+    )
+    payload = b"Photoshop 3.0\x00" + block
+    segment = b"\xff\xed" + struct.pack(">H", len(payload) + 2) + payload
+    data = path.read_bytes()
+    path.write_bytes(data[:2] + segment + data[2:])
     return path
 
 
@@ -76,13 +136,12 @@ def export_root(tmp_path: Path) -> Path:
     f1, f2, f3, f4, f5 = (root / name for name in TOP_FIVE_FOLDERS)
 
     # Folder 1: two photos, one caption, Picasa originals folder.
-    make_photo(f1 / "a.jpg")
+    make_photo(f1 / "a.jpg", caption="Sunset at the lake")
     make_photo(f1 / "b.jpg", color=(200, 100, 100))
     write_ini(
         f1,
         "[Picasa]\nP2category=Exported Pictures\n\n"
-        "[a.jpg]\ncaption=Sunset at the lake\n"
-        "rotate=0\n\n"
+        "[a.jpg]\nrotate=0\n\n"
         "[b.jpg]\nrotate=0\n",
     )
     (f1 / ".picasaoriginals").mkdir()
@@ -105,8 +164,8 @@ def export_root(tmp_path: Path) -> Path:
     make_photo(f4 / ".picasaoriginals" / "old.jpg")
 
     # Folder 5: one photo with a caption and an empty subfolder.
-    make_photo(f5 / "e.jpg", color=(120, 180, 120))
-    write_ini(f5, "[e.jpg]\ncaption=Family dinner at home\n")
+    make_photo(f5 / "e.jpg", color=(120, 180, 120), caption="Family dinner at home")
+    write_ini(f5, "[e.jpg]\nrotate=0\n")
     (f5 / "empty_child").mkdir()
 
     return root

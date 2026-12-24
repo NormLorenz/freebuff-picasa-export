@@ -101,14 +101,33 @@ def _draw_caption_band(image: Image.Image, caption: str) -> tuple[Image.Image, i
     return output, band_height
 
 
+def _jpeg_photoshop_segment(data: bytes) -> bytes | None:
+    """Return the APP13 Photoshop segment (IPTC) from JPEG bytes."""
+    index = 2
+    while index + 4 <= len(data) and data[index] == 0xFF:
+        marker = data[index + 1]
+        if marker in (0xDA, 0xD9):
+            break
+        length = int.from_bytes(data[index + 2:index + 4], "big")
+        segment = data[index:index + 2 + length]
+        if marker == 0xED and segment[4:18] == b"Photoshop 3.0\x00":
+            return segment
+        index += 2 + length
+    return None
+
+
 def _save_image(image: Image.Image, path: Path, original_info: dict) -> None:
     fmt = FORMAT_BY_EXTENSION.get(path.suffix.lower(), "JPEG")
     suffix = path.suffix
     fd, temp_name = tempfile.mkstemp(dir=str(path.parent), suffix=suffix)
     os.close(fd)
     temp_path = Path(temp_name)
+    original_bytes = path.read_bytes() if fmt == "JPEG" else b""
     try:
         save_kwargs = {}
+        xmp = original_info.get("xmp")
+        if xmp and fmt in ("JPEG", "WEBP"):
+            save_kwargs["xmp"] = xmp
         if fmt == "JPEG":
             save_kwargs.update(quality=95, subsampling=0)
             if original_info.get("exif"):
@@ -116,6 +135,11 @@ def _save_image(image: Image.Image, path: Path, original_info: dict) -> None:
         elif fmt == "PNG" and original_info.get("exif"):
             save_kwargs["exif"] = original_info["exif"]
         image.save(temp_path, format=fmt, **save_kwargs)
+        if fmt == "JPEG":
+            segment = _jpeg_photoshop_segment(original_bytes)
+            if segment:
+                saved = temp_path.read_bytes()
+                temp_path.write_bytes(saved[:2] + segment + saved[2:])
         os.replace(temp_path, path)
     finally:
         if temp_path.exists():

@@ -47,7 +47,7 @@ flowchart LR
     CLI[cli.py] --> P[pipeline.py]
     P --> FS[filesystem.py]
     P --> GUI[gui.py + calibration.py]
-    P --> INI[picasa_ini.py]
+    P --> META[photo_metadata.py]
     P --> DB[database.py]
     P --> CAP[captions.py]
     P --> REP[report.py]
@@ -57,7 +57,7 @@ flowchart LR
 - `picasa_export/calibration.py` - Picasa window positions from the screenshot.
 - `picasa_export/filesystem.py` - empty folder cleanup and Picasa file cleanup.
 - `picasa_export/gui.py` - Picasa 3 window controls with pyautogui.
-- `picasa_export/picasa_ini.py` - reads `caption=` values from `.picasa.ini`.
+- `picasa_export/photo_metadata.py` - reads the Title (caption) from the photo file metadata.
 - `picasa_export/database.py` - SQLite table of photo captions.
 - `picasa_export/captions.py` - draws, updates or removes the caption band.
 - `picasa_export/report.py` - writes `reports/report_YYYYMMDD_HHMMSS.csv`.
@@ -74,7 +74,7 @@ flowchart TD
     S4 --> S5[5. Click Save if enabled]
     S5 --> S6[6. Next folder, repeat ~341 times]
     S6 --> S7[7. Close Picasa]
-    S7 --> S8[8. Save captions from .picasa.ini, delete Picasa files]
+    S7 --> S8[8. Read photo Titles, delete Picasa files]
     S8 --> S9[9. Add, update, delete or keep captions]
     S9 --> S10[10. Write CSV report]
 ```
@@ -121,7 +121,7 @@ replaces the Picasa 3 window.
 
 ## Project brief
 
-The caption database records the wanted caption from `.picasa.ini` and the
+The caption database records the wanted caption from the photo file Title and the
 caption drawn on the photo. This lets step 9 see an added, changed or deleted
 caption between runs. The caption is drawn on a dark band at the bottom of the
 photo. The stored band height lets a later update or delete remove the old band
