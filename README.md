@@ -99,7 +99,7 @@ Options:
 To start with a test tree, use the Export root and five folders:
 
 ```
-python -m picasa_export --root "G:\My Drive\Pictures\Export" --folders 5
+python -m picasa_export --root "G:\My Drive\Pictures\Test" --folders 1
 ```
 
 ## Report
@@ -131,5 +131,3 @@ without stacking bands or touching the original photo area.
 
 - Check the real Picasa window positions on this PC and adjust `--layout`.
 - Test steps 2 to 7 with a real Picasa 3 window.
-- Remove the .picasaoriginals entries from the database.
-
