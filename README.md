@@ -119,6 +119,11 @@ The tests use the `Export` root and the top five Picasa folder names
 the real `G:\My Drive\Pictures\Export` folder is not changed. A fake driver
 replaces the Picasa 3 window.
 
+`tests/test_picasa_launch.py` is the one test that uses the real Picasa 3
+window. It opens Picasa 3 and closes it, then checks that the window is gone.
+It is skipped on other systems, when Picasa 3 is not installed, or when Picasa 3
+is already open. Set `PICASA_EXE` to point to another executable.
+
 ## Project brief
 
 The caption database records the wanted caption from the photo file Title and the

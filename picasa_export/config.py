@@ -41,4 +41,4 @@ REPORTS_DIR_NAME = "reports"
 DEFAULT_DB_PATH = Path("data") / "captions.db"
 
 # Default Picasa executable used when Picasa 3 is not running.
-DEFAULT_PICASA_EXE = Path(r"C:\Program Files\Picasa3\Picasa3.exe")
+DEFAULT_PICASA_EXE = Path(r"C:\Program Files (x86)\Google\Picasa3\Picasa3.exe")

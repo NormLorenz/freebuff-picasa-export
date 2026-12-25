@@ -43,3 +43,41 @@ handles one folder. Two limits:
   folders. The new screenshot shows different top folders: `2025-01-03`,
   `2025-01-04`, `2026_01_16`, `2026_07_06`, `2026_10_22`. Tell me if you want
   the tests moved to the new top folders, or `11111111` added to them.
+
+## 3) Test that fires up and closes Picasa
+
+The test is `tests/test_picasa_launch.py`:
+`test_fire_up_and_close_picasa`.
+
+How it works:
+
+1. It skips on a system that is not Windows.
+2. It skips if the Picasa 3 executable is not found.  The default is
+   `C:\Program Files (x86)\Google\Picasa3\Picasa3.exe`.  Set `PICASA_EXE`
+   to use another path.
+3. It skips if a Picasa 3 window is already open.  This way, the test never
+   closes a window that the user has open.
+4. It makes a `PicasaGui` object with a 30 second open timeout, then calls
+   `gui.open()`.  This starts Picasa 3 if it is not running and waits for the
+   window title `Picasa`.
+5. It checks that the window object and the window title are found.
+6. In a `finally` block it calls `gui.close()`.  The close always runs, even
+   when a check fails.  `close()` closes the window, then sends `Alt+F4` if the
+   window is still active.
+7. It checks that `gui._window` is `None`, then waits up to 10 seconds until
+   the window title is gone.  The test fails if the window is still open.
+
+How to run it:
+
+```
+python -m pytest tests/test_picasa_launch.py -v
+```
+
+To use a different Picasa 3 executable, set `PICASA_EXE` first.  In Git Bash:
+
+```
+PICASA_EXE="/c/Program Files (x86)/Google/Picasa3/Picasa3.exe" python -m pytest tests/test_picasa_launch.py -v
+```
+
+If Picasa 3 is already open, close it before you run the test.  The test
+needs a real Windows desktop, so it does not run in a headless session.
