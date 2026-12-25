@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import ctypes
 import os
+import re
 import subprocess
+import tempfile
 import time
 from pathlib import Path
 
@@ -210,6 +212,94 @@ class PicasaGui(PicasaDriver):
     def next_folder(self) -> None:
         pyautogui = self._pyautogui()
         pyautogui.press("down")
+        self._wait()
+
+    @staticmethod
+    def _ocr_lines(image) -> list[tuple[int, int, str]]:
+        """Return (x, y, text) lines from *image* with Windows OCR."""
+        from PIL import Image
+
+        scale = 3
+        upscaled = image.resize(
+            (image.width * scale, image.height * scale), Image.LANCZOS
+        )
+        script = Path(__file__).with_name("ocr.ps1")
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "list.png"
+            upscaled.save(path)
+            result = subprocess.run(
+                [
+                    "powershell.exe",
+                    "-NoProfile",
+                    "-ExecutionPolicy",
+                    "Bypass",
+                    "-File",
+                    str(script),
+                    str(path),
+                ],
+                capture_output=True,
+                text=True,
+            )
+        lines: list[tuple[int, int, str]] = []
+        for row in result.stdout.splitlines():
+            parts = row.split("\t", 2)
+            if len(parts) == 3 and parts[0].lstrip("-").isdigit():
+                lines.append(
+                    (int(parts[0]) // scale, int(parts[1]) // scale, parts[2])
+                )
+        return lines
+
+    def select_folder(self, name: str) -> None:
+        """Scroll the folder list and click the folder whose name has *name*."""
+        window = self._require_window()
+        pyautogui = self._pyautogui()
+        scale_x = window.width / self.layout.window_width
+        scale_y = window.height / self.layout.window_height
+        left = 0
+        top = round((self.layout.folders_header.y - 10) * scale_y)
+        right = round(self.layout.folder_list_right * scale_x)
+        bottom = round(self.layout.folder_list_bottom * scale_y)
+        page_up = self._point(self.layout.folder_page_up)
+        page_down = self._point(self.layout.folder_page_down)
+
+        # Start at the top of the folder list.
+        for _ in range(25):
+            pyautogui.click(*page_up)
+            time.sleep(0.2)
+
+        pattern = re.compile(re.escape(name), re.IGNORECASE)
+        previous_texts: list[str] | None = None
+        for _ in range(40):
+            image = pyautogui.screenshot(
+                region=(
+                    window.left + left,
+                    window.top + top,
+                    right - left,
+                    bottom - top,
+                )
+            ).convert("RGB")
+            lines = self._ocr_lines(image)
+            for x, y, text in lines:
+                if pattern.search(text) and "folders" not in text.lower():
+                    pyautogui.click(
+                        window.left + left + x + 10,
+                        window.top + top + y + round(7 * scale_y),
+                    )
+                    self._wait()
+                    return
+            texts = [text for _, _, text in lines]
+            if previous_texts == texts:
+                break
+            previous_texts = texts
+            pyautogui.click(*page_down)
+            time.sleep(0.2)
+        raise LookupError(f"Folder not found in Picasa folder list: {name}")
+
+    def save_current_folder(self) -> None:
+        """Press Ctrl+S to save the captions in the current folder."""
+        self._require_window()
+        pyautogui = self._pyautogui()
+        pyautogui.hotkey("ctrl", "s")
         self._wait()
 
     def close(self) -> None:
