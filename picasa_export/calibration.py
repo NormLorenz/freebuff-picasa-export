@@ -43,9 +43,8 @@ class PicasaLayout:
     # The folder list panel ends at this x (right) and y (bottom).
     folder_list_right: int = 245
     folder_list_bottom: int = 615
-    # Clicks on the folder list scrollbar track: page up and page down.
-    folder_page_up: Point = Point(246, 120)
-    folder_page_down: Point = Point(246, 578)
+    # Point inside the folder list.  The mouse wheel scrolls the list here.
+    folder_list_center: Point = Point(120, 360)
 
     # Right-click inside the photo area, then click the context menu item.
     photo_right_click: Point = Point(600, 430)

@@ -180,6 +180,20 @@ class PicasaGui(PicasaDriver):
         pyautogui.press("home")
         self._wait()
 
+    def focus_photo_area(self) -> None:
+        """Activate Picasa and click the empty photo area to focus its pane.
+
+        Picasa sends keyboard shortcuts such as Ctrl+A and Ctrl+S to the photo
+        pane.  After a click on the folder list, the folder tree has focus, so
+        the shortcuts do nothing until the photo pane gets focus back.
+        """
+        window = self._require_window()
+        pyautogui = self._pyautogui()
+        window.activate()
+        self._wait()
+        pyautogui.click(*self._point(self.layout.photo_right_click))
+        self._wait()
+
     def select_all_pictures(self) -> None:
         pyautogui = self._pyautogui()
         x, y = self._point(self.layout.photo_right_click)
@@ -187,6 +201,13 @@ class PicasaGui(PicasaDriver):
         self._wait()
         dx, dy = self._offset(self.layout.select_all_menu_offset)
         pyautogui.click(x + dx, y + dy)
+        self._wait()
+
+    def select_all_pictures_by_hotkey(self) -> None:
+        """Focus the photo pane, then press Ctrl+A to select all pictures."""
+        self.focus_photo_area()
+        pyautogui = self._pyautogui()
+        pyautogui.hotkey("ctrl", "a", interval=0.1)
         self._wait()
 
     def click_save_if_enabled(self) -> bool:
@@ -207,6 +228,7 @@ class PicasaGui(PicasaDriver):
             return False
         pyautogui.click(cx, cy)
         self._wait()
+        self._confirm_save_dialog()
         return True
 
     def next_folder(self) -> None:
@@ -215,31 +237,34 @@ class PicasaGui(PicasaDriver):
         self._wait()
 
     @staticmethod
-    def _ocr_lines(image) -> list[tuple[int, int, str]]:
+    def _ocr_lines(image, scale: int = 3) -> list[tuple[int, int, str]]:
         """Return (x, y, text) lines from *image* with Windows OCR."""
         from PIL import Image
 
-        scale = 3
         upscaled = image.resize(
             (image.width * scale, image.height * scale), Image.LANCZOS
         )
         script = Path(__file__).with_name("ocr.ps1")
-        with tempfile.TemporaryDirectory() as folder:
-            path = Path(folder) / "list.png"
-            upscaled.save(path)
-            result = subprocess.run(
-                [
-                    "powershell.exe",
-                    "-NoProfile",
-                    "-ExecutionPolicy",
-                    "Bypass",
-                    "-File",
-                    str(script),
-                    str(path),
-                ],
-                capture_output=True,
-                text=True,
-            )
+        try:
+            with tempfile.TemporaryDirectory() as folder:
+                path = Path(folder) / "list.png"
+                upscaled.save(path)
+                result = subprocess.run(
+                    [
+                        "powershell.exe",
+                        "-NoProfile",
+                        "-ExecutionPolicy",
+                        "Bypass",
+                        "-File",
+                        str(script),
+                        str(path),
+                    ],
+                    capture_output=True,
+                    text=True,
+                    timeout=20,
+                )
+        except subprocess.TimeoutExpired:
+            return []
         lines: list[tuple[int, int, str]] = []
         for row in result.stdout.splitlines():
             parts = row.split("\t", 2)
@@ -249,58 +274,598 @@ class PicasaGui(PicasaDriver):
                 )
         return lines
 
-    def select_folder(self, name: str) -> None:
-        """Scroll the folder list and click the folder whose name has *name*."""
+    def _folder_list_region(self) -> tuple[int, int, int, int]:
         window = self._require_window()
-        pyautogui = self._pyautogui()
         scale_x = window.width / self.layout.window_width
         scale_y = window.height / self.layout.window_height
         left = 0
         top = round((self.layout.folders_header.y - 10) * scale_y)
         right = round(self.layout.folder_list_right * scale_x)
         bottom = round(self.layout.folder_list_bottom * scale_y)
-        page_up = self._point(self.layout.folder_page_up)
-        page_down = self._point(self.layout.folder_page_down)
+        return window.left + left, window.top + top, right - left, bottom - top
 
-        # Start at the top of the folder list.
-        for _ in range(25):
-            pyautogui.click(*page_up)
-            time.sleep(0.2)
+    @staticmethod
+    def _highlighted_row_center(image) -> int | None:
+        """Return the y center of the dark blue selected row in a list image.
 
+        A selected row is about 22 pixels tall and has a blue bar from about
+        x=12 to the right edge.  The sample area starts at x=16 because the
+        pane has a dark left border.  A thin blue bar at the bottom of the
+        folder pane is ignored because it is shorter than 14 pixels.
+        """
+        width, height = image.size
+        pixels = image.load()
+        x0 = min(16, max(0, width - 1))
+        x1 = min(216, width)
+        threshold = max(1, (x1 - x0) // 2)
+        runs: list[list[int]] = []
+        for y in range(height):
+            hits = 0
+            for x in range(x0, x1):
+                red, green, blue = pixels[x, y]
+                # Picasa uses slate blue: (73, 88, 98) or (37, 100, 139).
+                if red < 120 and blue - red >= 15 and blue >= 85:
+                    hits += 1
+            if hits >= threshold:
+                if runs and runs[-1][1] == y - 1:
+                    runs[-1][1] = y
+                else:
+                    runs.append([y, y])
+        tall = [run for run in runs if run[1] - run[0] >= 13]
+        if not tall:
+            return None
+        start, end = max(tall, key=lambda run: run[1] - run[0])
+        return (start + end) // 2
+
+    def _read_folder_lines(
+        self, image
+    ) -> list[tuple[int, int, str]]:
+        """Return folder rows (x, y, text) from a folder list image."""
+        lines = []
+        for line_x, line_y, text in self._ocr_lines(image):
+            # Skip the folder icons on the left and the "Folders" header.
+            if line_x < 32 or "folders" in text.lower():
+                continue
+            if not self._folder_sort_key(text):
+                continue
+            lines.append((line_x, line_y, text))
+        return lines
+
+    @staticmethod
+    def _ocr_image_variants(strip) -> list:
+        """Return copies of *strip* that Windows OCR can read in different ways."""
+        from PIL import ImageOps
+
+        gray = strip.convert("L")
+        inverted = ImageOps.invert(gray)
+        black_white = gray.point(lambda value: 255 if value > 150 else 0)
+        inverted_black_white = inverted.point(
+            lambda value: 255 if value > 150 else 0
+        )
+        return [strip, inverted, black_white, inverted_black_white]
+
+    @staticmethod
+    def _underscore_variants(strip):
+        """Return (erased, hyphen) copies of *strip* if it has '_' bars.
+
+        Windows OCR drops a word that contains an underscore.  It reads a
+        hyphen at mid height.  The erased copy shows the word without the
+        bars.  The hyphen copy moves each bar up to mid text height.  The
+        caller compares the two OCR texts to put the '_' back.  Returns
+        ``None`` when the strip has no underscore bar.
+        """
+        from collections import Counter
+
+        rgb = strip.convert("RGB")
+        width, height = rgb.size
+        if width < 8 or height < 8:
+            return None
+        pixels = rgb.load()
+        background = Counter(rgb.getdata()).most_common(1)[0][0]
+
+        def distance(color) -> int:
+            return sum(abs(a - b) for a, b in zip(color, background))
+
+        mask = [
+            [distance(pixels[x, y]) > 100 for x in range(width)]
+            for y in range(height)
+        ]
+        seen = [[False] * width for _ in range(height)]
+        comps: list[tuple[int, int, int, int, int]] = []
+        for y in range(height):
+            for x in range(width):
+                if not mask[y][x] or seen[y][x]:
+                    continue
+                stack = [(x, y)]
+                seen[y][x] = True
+                points = []
+                while stack:
+                    cx, cy = stack.pop()
+                    points.append((cx, cy))
+                    for nx, ny in (
+                        (cx + 1, cy),
+                        (cx - 1, cy),
+                        (cx, cy + 1),
+                        (cx, cy - 1),
+                    ):
+                        if (
+                            0 <= nx < width
+                            and 0 <= ny < height
+                            and mask[ny][nx]
+                            and not seen[ny][nx]
+                        ):
+                            seen[ny][nx] = True
+                            stack.append((nx, ny))
+                xs = [point[0] for point in points]
+                ys = [point[1] for point in points]
+                comps.append((min(xs), min(ys), max(xs), max(ys), len(points)))
+        if not comps:
+            return None
+        # Keep only components in the vertical band of the row.  A strip that
+        # is a little taller than one row also shows pieces of the row above or
+        # below.  The scrollbar at the right edge is tall and is skipped too.
+        band_top = height * 0.15
+        band_bottom = height * 0.85
+        in_band = [
+            comp
+            for comp in comps
+            if band_top
+            <= (comp[1] + comp[3]) / 2
+            <= band_bottom
+            and comp[3] - comp[1] + 1 <= height * 0.7
+            and comp[4] > 3
+        ]
+        heights = [comp[3] - comp[1] + 1 for comp in in_band]
+        text_height = max(heights) if heights else 1
+        bar_max_height = max(2, round(text_height * 0.35))
+        bars = [
+            comp
+            for comp in in_band
+            if comp[2] - comp[0] + 1 >= 4
+            and comp[3] - comp[1] + 1 <= bar_max_height
+            and comp[2] - comp[0] + 1 >= 2.5 * (comp[3] - comp[1] + 1)
+        ]
+        glyphs = [
+            comp
+            for comp in in_band
+            if comp not in bars and comp[3] - comp[1] + 1 > bar_max_height
+        ]
+        if not glyphs:
+            return None
+        top = min(comp[1] for comp in glyphs)
+        bottom = max(comp[3] for comp in glyphs)
+        span = max(1, bottom - top)
+        # Underscores sit near the baseline.  A real hyphen sits at mid height
+        # and is left alone.
+        underscores = [
+            comp
+            for comp in bars
+            if ((comp[1] + comp[3]) / 2 - top) / span >= 0.7
+        ]
+        if not underscores:
+            return None
+        mid = (top + bottom) // 2
+        foreground = max(rgb.getdata(), key=distance)
+        erased = rgb.copy()
+        hyphen = rgb.copy()
+        for variant in (erased, hyphen):
+            variant_pixels = variant.load()
+            for x0, y0, x1, y1, _ in underscores:
+                for y in range(y0, y1 + 1):
+                    for x in range(x0, x1 + 1):
+                        variant_pixels[x, y] = background
+        hyphen_pixels = hyphen.load()
+        for x0, y0, x1, y1, _ in underscores:
+            for y in (mid, mid + 1):
+                for x in range(x0, x1 + 1):
+                    hyphen_pixels[x, y] = foreground
+        return erased, hyphen
+
+    @staticmethod
+    def _restore_underscores(erased_text: str, hyphen_text: str) -> str:
+        """Put '_' back where the OCR of the erased copy shows a gap."""
+        if len(erased_text) == len(hyphen_text):
+            restored = []
+            for erased_ch, hyphen_ch in zip(erased_text, hyphen_text):
+                if hyphen_ch == "-" and erased_ch == " ":
+                    restored.append("_")
+                else:
+                    restored.append(hyphen_ch)
+            return "".join(restored)
+        return hyphen_text.replace("-", "_")
+
+    @staticmethod
+    def _has_name_part(text: str) -> bool:
+        """True when *text* has a folder name, not only the ' (n)' count."""
+        base = re.sub(r"\s*\([^)]*\)\s*$", "", text).strip()
+        return bool(re.search(r"\w", base))
+
+    def _join_ocr_text(self, candidate, scale: int) -> str:
+        lines = self._ocr_lines(candidate, scale=scale)
+        return " ".join(line[2].strip() for line in lines if line[2].strip())
+
+    def _read_selected_text(self, image, center: int) -> str:
+        """OCR the selected row of the folder list.
+
+        Picasa draws the selected row as white text on dark blue.  Raw OCR
+        often reads it, an inverted copy works when raw OCR fails, and a
+        black-and-white copy helps with short digit-only names.  When all
+        strips fail, the code falls back to the full folder list OCR and
+        takes the row nearest to the highlight.
+
+        Windows OCR drops a word that has an underscore, so rows with '_'
+        are tried first with the underscore bars erased and moved to mid
+        height, and the two reads are joined to put the '_' back.
+        """
+        candidates = []
+        underscore_candidates = []
+        for half, scale in ((12, 3), (15, 4)):
+            top = max(0, center - half)
+            bottom = min(image.height, center + half + 1)
+            strip = image.crop((34, top, image.width, bottom))
+            for candidate in self._ocr_image_variants(strip):
+                candidates.append((candidate, scale))
+        # Small text with underscores reads best at the larger scale, so try
+        # that pair first.
+        for half, scale in ((12, 4), (15, 4), (12, 3), (15, 3)):
+            top = max(0, center - half)
+            bottom = min(image.height, center + half + 1)
+            strip = image.crop((34, top, image.width, bottom))
+            fixed = self._underscore_variants(strip)
+            if fixed is None:
+                continue
+            erased, hyphen = fixed
+            erased_variants = self._ocr_image_variants(erased)
+            hyphen_variants = self._ocr_image_variants(hyphen)
+            for erased_img, hyphen_img in zip(erased_variants, hyphen_variants):
+                underscore_candidates.append((erased_img, hyphen_img, scale))
+        for erased_img, hyphen_img, scale in underscore_candidates:
+            hyphen_text = self._join_ocr_text(hyphen_img, scale)
+            if not self._has_name_part(hyphen_text):
+                continue
+            erased_text = self._join_ocr_text(erased_img, scale)
+            text = self._restore_underscores(erased_text, hyphen_text)
+            if self._has_name_part(text):
+                return text
+        for candidate, scale in candidates:
+            text = self._join_ocr_text(candidate, scale)
+            if re.search(r"\w", text):
+                return text
+        rows = self._read_folder_lines(image)
+        near = [row for row in rows if abs(row[1] - center) <= 14]
+        if near:
+            nearest = min(near, key=lambda row: abs(row[1] - center))
+            return nearest[2]
+        return ""
+    def _wheel(self, up_notches: int, pause: float = 0.35) -> None:
+        """Turn the mouse wheel over the folder list.
+
+        Positive values scroll toward the top of the list; negative values
+        scroll toward the bottom (pyautogui uses the same sign rule).
+        """
+        pyautogui = self._pyautogui()
+        delta = 120 if up_notches > 0 else -120
+        for _ in range(abs(up_notches)):
+            pyautogui.scroll(delta)
+        time.sleep(pause)
+
+    @staticmethod
+    def _folder_sort_key(text: str) -> str:
+        """Return the name Picasa sorts by: name without its ' (n)' count."""
+        key = " ".join(text.lower().split())
+        return re.sub(r"\s*\(\d+\)\s*$", "", key).strip()
+
+    @staticmethod
+    def _folder_base(text: str) -> str:
+        """Return the folder name without a trailing ' (...)' photo count."""
+        key = " ".join(text.lower().split())
+        return re.sub(r"\s*\([^)]*\)\s*$", "", key).strip()
+
+    @classmethod
+    def _folder_matches(cls, text: str, wanted: str) -> bool:
+        """Return True when *text* starts with *wanted*, minus ' (n)' counts."""
+        return cls._folder_base(text).startswith(cls._folder_base(wanted))
+
+    @staticmethod
+    def _row_pitch(lines: list[tuple[int, str]]) -> float:
+        """Return the median vertical distance between folder rows."""
+        gaps = sorted(
+            later[0] - earlier[0]
+            for earlier, later in zip(lines, lines[1:])
+            if later[0] - earlier[0] > 5
+        )
+        return float(gaps[len(gaps) // 2]) if gaps else 22.0
+
+    @classmethod
+    def _folder_move(
+        cls,
+        lines: list[tuple[int, str]],
+        center: int,
+        target_key: str,
+        pitch: float,
+    ) -> int | None:
+        """Return the row moves toward the folder *target_key*.
+
+        *lines* holds (y, text) for the visible unselected rows.  The result is
+        negative for Up, positive for Down, 0 when the selected row is the
+        target, and None when the selected row is at the visible edge and the
+        list must scroll to show more rows.
+        """
+        gap = pitch * 0.4
+        above = sorted(
+            (line for line in lines if line[0] < center - gap), reverse=True
+        )
+        below = sorted(line for line in lines if line[0] > center + gap)
+        prev_key = cls._folder_sort_key(above[0][1]) if above else None
+        next_key = cls._folder_sort_key(below[0][1]) if below else None
+        if prev_key is not None and target_key <= prev_key:
+            steps = 1
+            for index, (_, text) in enumerate(above, start=1):
+                if cls._folder_sort_key(text) >= target_key:
+                    steps = index
+                else:
+                    break
+            return -steps
+        if next_key is not None and target_key >= next_key:
+            steps = 1
+            for index, (_, text) in enumerate(below, start=1):
+                if cls._folder_sort_key(text) <= target_key:
+                    steps = index
+                else:
+                    break
+            return steps
+        if prev_key is not None and next_key is not None:
+            return 0
+        return None
+
+    def _press_arrow(self, key: str, count: int) -> None:
+        pyautogui = self._pyautogui()
+        for _ in range(count):
+            pyautogui.press(key)
+            time.sleep(0.04)
+        self._wait()
+
+    def _click_row(self, region: tuple[int, int, int, int], center: int) -> None:
+        pyautogui = self._pyautogui()
+        _, _, width, _ = region
+        x = region[0] + width // 2
+        y = region[1] + center
+        pyautogui.click(x, y)
+        self._wait()
+
+    def _folder_view(
+        self,
+    ) -> tuple[tuple[int, int, int, int], object, int | None, list[tuple[int, int, str]]]:
+        """Capture the folder list and return region, image, highlight, rows."""
+        region = self._folder_list_region()
+        image = self._pyautogui().screenshot(region=region).convert("RGB")
+        center = self._highlighted_row_center(image)
+        rows = self._read_folder_lines(image)
+        return region, image, center, rows
+
+    def select_folder(self, name: str, timeout: float = 120.0) -> None:
+        """Click the folder list, then use Up/Down keys to reach folder *name*.
+
+        Picasa lists folders alphabetically.  The click selects one row.  On
+        each pass the code reads the visible rows around the highlighted row
+        with OCR, then presses Up or Down to move toward the target.
+        """
+        pyautogui = self._pyautogui()
         pattern = re.compile(re.escape(name), re.IGNORECASE)
-        previous_texts: list[str] | None = None
-        for _ in range(40):
-            image = pyautogui.screenshot(
-                region=(
-                    window.left + left,
-                    window.top + top,
-                    right - left,
-                    bottom - top,
+        target_key = self._folder_sort_key(name)
+        deadline = time.monotonic() + timeout
+
+        x, y = self._point(self.layout.folder_list_center)
+        pyautogui.click(x, y)
+        self._wait()
+
+        previous_center: int | None = None
+        stuck = 0
+        seen: dict[tuple, int] = {}
+        for pass_no in range(1, 401):
+            if time.monotonic() > deadline:
+                raise LookupError(
+                    f"Folder search timed out after {timeout:.0f}s: {name}"
                 )
-            ).convert("RGB")
-            lines = self._ocr_lines(image)
-            for x, y, text in lines:
-                if pattern.search(text) and "folders" not in text.lower():
-                    pyautogui.click(
-                        window.left + left + x + 10,
-                        window.top + top + y + round(7 * scale_y),
+            region, image, center, rows = self._folder_view()
+            if center is None:
+                raise LookupError(f"No selected row in Picasa folder list: {name}")
+            lines = [(line_y, text) for _, line_y, text in rows]
+            pitch = self._row_pitch(sorted(lines))
+            move = self._folder_move(lines, center, target_key, pitch)
+            signature = (center, tuple(text for _, _, text in rows))
+            seen[signature] = seen.get(signature, 0) + 1
+            print(
+                f"[select_folder] pass {pass_no}: row y={center}, "
+                f"visible={len(rows)}, move={move}",
+                flush=True,
+            )
+            if seen[signature] >= 3:
+                selected = self._read_selected_text(image, center)
+                raise LookupError(
+                    f"Folder search is looping: {name} "
+                    f"(selected row reads {selected!r})"
+                )
+            if move == 0:
+                selected = self._read_selected_text(image, center)
+                print(
+                    f"[select_folder] found row at y={center}: {selected!r}",
+                    flush=True,
+                )
+                self._click_row(region, center)
+                return
+            if move is None:
+                # The selected row is at the visible edge.  Scroll one notch
+                # to show more rows.  All rows above the highlight means the
+                # selected row is at the top edge, so scroll up.
+                scrolling_up = bool(lines) and all(
+                    line_y > center for line_y, _ in lines
+                )
+                self._wheel(1 if scrolling_up else -1)
+                _, _, center_after, rows_after = self._folder_view()
+                if center_after == center and rows_after == rows:
+                    selected = self._read_selected_text(image, center)
+                    if selected and pattern.search(selected):
+                        self._click_row(region, center)
+                        return
+                    raise LookupError(
+                        f"Folder not found in Picasa folder list: {name} "
+                        f"(list edge, selected row reads {selected!r})"
                     )
-                    self._wait()
-                    return
-            texts = [text for _, _, text in lines]
-            if previous_texts == texts:
-                break
-            previous_texts = texts
-            pyautogui.click(*page_down)
-            time.sleep(0.2)
+                continue
+            if center == previous_center:
+                stuck += 1
+                if stuck >= 3:
+                    raise LookupError(f"Folder list did not move: {name}")
+                self._click_row(region, center)
+            else:
+                stuck = 0
+            previous_center = center
+            self._press_arrow(
+                "down" if move > 0 else "up", min(abs(move), 25)
+            )
         raise LookupError(f"Folder not found in Picasa folder list: {name}")
 
-    def save_current_folder(self) -> None:
-        """Press Ctrl+S to save the captions in the current folder."""
-        self._require_window()
+    def walk_folders(
+        self,
+        output_path: str | Path,
+        top_name: str,
+        bottom_name: str | None = None,
+        max_folders: int = 1000,
+        down_steps: int | None = None,
+    ) -> list[str]:
+        """Click the folder list, move up to *top_name*, then walk down.
+
+        The code presses Up one time per folder until the highlighted row
+        starts with *top_name*.  Then it presses Down one time per folder.
+        It reads each highlighted name with OCR and writes one name per line
+        to *output_path*.  It stops at a row that starts with *bottom_name*
+        when *bottom_name* is given, or after *down_steps* Down presses when
+        *down_steps* is given.  It returns the names in the order seen.  A
+        trailing ' (n)' photo count is ignored in both names.
+        """
         pyautogui = self._pyautogui()
-        pyautogui.hotkey("ctrl", "s")
+        output = Path(output_path)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text("", encoding="utf-8")
+        x, y = self._point(self.layout.folder_list_center)
+        pyautogui.click(x, y)
         self._wait()
+
+        # Move up one folder at a time until the top folder is selected.
+        previous = None
+        for step in range(1, max_folders + 1):
+            region = self._folder_list_region()
+            image = pyautogui.screenshot(region=region).convert("RGB")
+            center = self._highlighted_row_center(image)
+            if center is None:
+                raise LookupError("No selected row in Picasa folder list")
+            name = self._read_selected_text(image, center)
+            print(
+                f"[walk_folders] up {step}: row y={center} {name!r}",
+                flush=True,
+            )
+            if self._folder_matches(name, top_name):
+                break
+            view = image.tobytes()
+            if previous is not None and view == previous:
+                raise LookupError(self._walk_error(
+                    "Top", top_name, name, center, image, output
+                ))
+            previous = view
+            self._press_arrow("up", 1)
+        else:
+            raise LookupError(
+                f"Top folder not found after {max_folders} steps: {top_name!r}"
+            )
+
+        # Move down one folder at a time until the bottom folder is selected,
+        # or until the requested number of Down presses is done.
+        names: list[str] = []
+        previous = None
+        down_presses = 0
+        for _ in range(max_folders):
+            region = self._folder_list_region()
+            image = pyautogui.screenshot(region=region).convert("RGB")
+            center = self._highlighted_row_center(image)
+            if center is None:
+                raise LookupError("No selected row in Picasa folder list")
+            name = self._read_selected_text(image, center)
+            names.append(name)
+            print(
+                f"[walk_folders] {len(names)}: row y={center} {name!r}",
+                flush=True,
+            )
+            output.write_text("\n".join(names) + "\n", encoding="utf-8")
+            if bottom_name is not None and self._folder_matches(name, bottom_name):
+                break
+            if down_steps is not None and down_presses >= down_steps:
+                break
+            view = image.tobytes()
+            if previous is not None and view == previous:
+                raise LookupError(self._walk_error(
+                    "Bottom", bottom_name, name, center, image, output
+                ))
+            previous = view
+            self._press_arrow("down", 1)
+            down_presses += 1
+        else:
+            raise LookupError(
+                f"Bottom folder not found after {max_folders} folders: {bottom_name!r}"
+            )
+        return names
+
+    def _walk_error(
+        self,
+        end: str,
+        wanted: str,
+        name: str,
+        center: int,
+        image,
+        output: Path,
+    ) -> str:
+        """Build the error text for a folder walk that stopped early."""
+        fail_path = output.with_suffix(".fail.png")
+        try:
+            image.save(fail_path)
+        except Exception:
+            fail_path = None
+        rows = self._read_folder_lines(image)
+        visible = [(row[1], row[2]) for row in rows]
+        return (
+            f"{end} folder not found: {wanted!r}. The selected row stopped "
+            f"at {name!r} (row y={center}). Visible rows: {visible}. "
+            f"Folder list image: {fail_path}"
+        )
+
+    def _confirm_save_dialog(self, timeout: float = 1.5) -> bool:
+        """Click Save on Picasa's 'Save changes to disk?' dialog if it opens."""
+        pyautogui = self._pyautogui()
+        deadline = time.monotonic() + timeout
+        while time.monotonic() < deadline:
+            for window in pyautogui.getWindowsWithTitle("Save"):
+                if window.title.strip() != "Save":
+                    continue
+                try:
+                    window.activate()
+                except Exception:
+                    pass
+                self._wait()
+                pyautogui.press("enter")
+                self._wait()
+                return True
+            time.sleep(0.1)
+        return False
+
+    def save_current_folder(self) -> None:
+        """Press Ctrl+S and confirm the Save dialog if it opens."""
+        window = self._require_window()
+        pyautogui = self._pyautogui()
+        window.activate()
+        self._wait()
+        pyautogui.hotkey("ctrl", "s", interval=0.1)
+        self._wait()
+        self._confirm_save_dialog()
 
     def close(self) -> None:
         if self._window is None:

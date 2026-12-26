@@ -15,7 +15,7 @@ from picasa_export.config import (
     PICASA_ROOT,
     TOP_FIVE_FOLDERS,
 )
-from picasa_export.gui import save_enabled_from_pixels
+from picasa_export.gui import PicasaGui, save_enabled_from_pixels
 from picasa_export.pipeline import PipelineConfig, _run_gui_steps
 from picasa_export.report import Report
 
@@ -56,6 +56,146 @@ def test_load_layout_overrides_fields(tmp_path: Path):
     bad.write_text(json.dumps({"unknown_field": 1}), encoding="utf-8")
     with pytest.raises(ValueError):
         load_layout(bad)
+
+
+def _row_image(selected_rows: range, size=(60, 120)):
+    from PIL import Image
+
+    image = Image.new("RGB", size, (243, 243, 243))
+    pixels = image.load()
+    for y in selected_rows:
+        for x in range(size[0]):
+            pixels[x, y] = (73, 88, 98)
+    return image
+
+
+def test_highlighted_row_center_finds_slate_blue_row():
+    assert PicasaGui._highlighted_row_center(_row_image(range(40, 62))) == 50
+    assert PicasaGui._highlighted_row_center(_row_image(range(0, 0))) is None
+
+
+def test_highlighted_row_center_ignores_thin_blue_bar_and_left_margin():
+    from PIL import Image
+
+    # Like a live Picasa folder list: dark left margin, a 22 px selected row
+    # that starts at x=12, and a 6 px blue bar at the bottom.
+    image = Image.new("RGB", (245, 120), (243, 243, 243))
+    pixels = image.load()
+    for y in range(120):
+        for x in range(12):
+            pixels[x, y] = (25, 25, 25)
+    for y in list(range(40, 62)) + list(range(114, 120)):
+        for x in range(12, 245):
+            pixels[x, y] = (37, 100, 139)
+    assert PicasaGui._highlighted_row_center(image) == 50
+    assert PicasaGui._highlighted_row_center(_row_image(range(0, 0))) is None
+
+
+def test_highlighted_row_center_ignores_other_dark_bands():
+    image = _row_image(range(40, 62))
+    pixels = image.load()
+    for y in range(100, 116):
+        for x in range(image.width):
+            pixels[x, y] = (20, 20, 20)
+    assert PicasaGui._highlighted_row_center(image) == 50
+
+
+def test_underscore_variants_finds_baseline_bars():
+    from PIL import Image
+
+    strip = Image.new("RGB", (100, 25), (243, 243, 243))
+    pixels = strip.load()
+    # Two glyph-like stems and two underscores near the baseline.
+    for x in (5, 45, 80):
+        for y in range(5, 15):
+            pixels[x, y] = (80, 80, 80)
+    for y in (16, 17):
+        for x in range(30, 37):
+            pixels[x, y] = (80, 80, 80)
+        for x in range(55, 62):
+            pixels[x, y] = (80, 80, 80)
+    variants = PicasaGui._underscore_variants(strip)
+    assert variants is not None
+    erased, hyphen = variants
+    assert erased.getpixel((32, 16)) == (243, 243, 243)
+    assert hyphen.getpixel((32, 16)) == (243, 243, 243)
+    assert hyphen.getpixel((32, 9)) == (80, 80, 80)
+
+
+def test_underscore_variants_ignores_mid_height_hyphen():
+    from PIL import Image
+
+    strip = Image.new("RGB", (100, 25), (243, 243, 243))
+    pixels = strip.load()
+    for x in (5, 15, 45, 55, 80):
+        for y in range(5, 15):
+            pixels[x, y] = (80, 80, 80)
+    for y in (9, 10):
+        for x in range(30, 37):
+            pixels[x, y] = (80, 80, 80)
+    assert PicasaGui._underscore_variants(strip) is None
+
+
+def test_restore_underscores_uses_gaps():
+    assert PicasaGui._restore_underscores(
+        "2012 04 16 (11)", "2012-04-16 (11)"
+    ) == "2012_04_16 (11)"
+    assert PicasaGui._restore_underscores(
+        "2012-04-16 (11)", "2012-04-16 (11)"
+    ) == "2012-04-16 (11)"
+    assert PicasaGui._has_name_part("(11)") is False
+    assert PicasaGui._has_name_part("2012_04_16 (11)") is True
+
+
+def test_folder_sort_key_ignores_photo_count():
+    assert PicasaGui._folder_sort_key("Test (1)") == "test"
+    assert PicasaGui._folder_sort_key("The Big Snow season of 2008 (21)") == (
+        "the big snow season of 2008"
+    )
+    assert PicasaGui._folder_sort_key("...Babies (12)") == "...babies"
+    assert PicasaGui._folder_sort_key("(31)") == ""
+
+
+def test_folder_base_ignores_any_photo_count():
+    assert PicasaGui._folder_base("20000217 (18)") == "20000217"
+    assert PicasaGui._folder_base("Wilhelmshaven Germany (2)") == (
+        "wilhelmshaven germany"
+    )
+    # A misread count is removed too.
+    assert PicasaGui._folder_base("20000217 (1B)") == "20000217"
+    assert PicasaGui._folder_base("Plain name") == "plain name"
+
+
+def test_folder_matches_uses_name_prefix():
+    assert PicasaGui._folder_matches("20000217 (18)", "20000217") is True
+    assert PicasaGui._folder_matches(
+        "Wilhelmshaven Germany (2)", "Wilhelmshaven Germany"
+    ) is True
+    assert PicasaGui._folder_matches("200002171 (4)", "20000217") is True
+    assert PicasaGui._folder_matches("Wilhelmshaven (2)", "Wilhelmshaven Germany") is False
+
+
+def test_folder_move_uses_alphabetical_order():
+    # Rows around a selected row at y=100.
+    lines = [
+        (12, "Spring 2011 (22)"),
+        (34, "Sue and Erin (9)"),
+        (56, "Tasty Dishes (4)"),
+        (122, "The Hagen Family (2)"),
+        (144, "The Herkamp Family (11)"),
+        (166, "The Hicken Family (84)"),
+    ]
+    # A target between the neighbours is the selected row itself.
+    assert PicasaGui._folder_move(lines, 100, "test", 22.0) == 0
+    # A target equal to the nearest row below moves down to that row.
+    assert PicasaGui._folder_move(lines, 100, "the hagen family", 22.0) == 1
+    # A target further below moves down to the last row that sorts before it.
+    assert PicasaGui._folder_move(lines, 100, "zz", 22.0) == 3
+    # A target above all visible rows moves to the top visible row.
+    assert PicasaGui._folder_move(lines, 100, "a", 22.0) == -3
+    # No rows on one side: the selected row is at the visible edge.
+    assert PicasaGui._folder_move(lines[:3], 80, "the hagen family", 22.0) is None
+    assert PicasaGui._folder_move(lines[3:], 20, "tasty dishes", 22.0) is None
 
 
 def test_save_enabled_detection_from_pixels():

@@ -33,7 +33,11 @@ if ($null -eq $engine) {
 
 $result = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
 foreach ($line in $result.Lines) {
-    $w = @($line.Words)[0]
-    $r = $w.BoundingRect
-    Write-Output ("{0}`t{1}`t{2}" -f [int]$r.X, [int]$r.Y, $line.Text)
+    $rects = @($line.Words | ForEach-Object { $_.BoundingRect })
+    if ($rects.Count -eq 0) { continue }
+    $left = ($rects | ForEach-Object { $_.X } | Measure-Object -Minimum).Minimum
+    $top = ($rects | ForEach-Object { $_.Y } | Measure-Object -Minimum).Minimum
+    $bottom = ($rects | ForEach-Object { $_.Y + $_.Height } | Measure-Object -Maximum).Maximum
+    $centerY = [int][math]::Round(($top + $bottom) / 2)
+    Write-Output ("{0}`t{1}`t{2}" -f [int]$left, $centerY, $line.Text)
 }

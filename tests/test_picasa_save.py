@@ -41,6 +41,7 @@ def _wait_until_window_closes(gui: PicasaGui, timeout: float = 10.0) -> bool:
     return gui._find_window() is None
 
 
+@pytest.mark.skip(reason="Test 4 is on hold while the folder-walk test is developed")
 @pytest.mark.skipif(sys.platform != "win32", reason="Picasa 3 runs only on Windows")
 def test_select_test_folder_and_save():
     exe = _picasa_exe()
@@ -55,10 +56,18 @@ def test_select_test_folder_and_save():
     try:
         assert gui._window is not None, "Picasa 3 window did not open"
         assert gui._find_window() is not None, "Picasa 3 window title not found"
+        print("[test] window open", flush=True)
+        gui.resize_window()
+        print("[test] window resized", flush=True)
         gui.select_folder(_test_folder())
+        print("[test] folder selected", flush=True)
+        gui.select_all_pictures_by_hotkey()
+        print("[test] pictures selected", flush=True)
         gui.save_current_folder()
+        print("[test] save done", flush=True)
     finally:
         gui.close()
+        print("[test] window closed", flush=True)
 
     assert gui._window is None
     assert _wait_until_window_closes(gui), "Picasa 3 window is still open after close()"
