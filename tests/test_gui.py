@@ -206,24 +206,24 @@ def test_save_enabled_detection_from_pixels():
     assert save_enabled_from_pixels(grey_icon, layout) is False
 
 
-def test_gui_loop_runs_341_folders_by_default():
+def test_gui_loop_runs_346_folders_by_default():
     driver = FakePicasaDriver(save_states=[False, True])
     report = Report()
-    config = PipelineConfig(folder_count=341, run_gui=True)
+    config = PipelineConfig(folder_count=346, run_gui=True)
 
     error = _run_gui_steps(config, report, driver)
 
     assert error is None
-    assert driver.calls.count("select_all_pictures") == 341
-    assert driver.calls.count("click_save_if_enabled") == 341
-    assert driver.calls.count("next_folder") == 340  # no move after the last
+    assert driver.calls.count("select_all_pictures") == 346
+    assert driver.calls.count("click_save_if_enabled") == 346
+    assert driver.calls.count("next_folder") == 345  # no move after the last
     assert driver.calls.count("open") == 1
     assert driver.calls.count("resize_window") == 1
     assert driver.calls.count("goto_top_folder") == 1
     assert driver.calls.count("close") == 1
     assert sum(driver.save_results) == 1  # only enabled saves are clicked
     assert report.count("applied") == 1
-    assert report.count("skipped") == 340
+    assert report.count("skipped") == 345
 
 
 def test_gui_loop_closes_picasa_on_error():

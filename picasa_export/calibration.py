@@ -37,7 +37,7 @@ class PicasaLayout:
     window_width: int = REFERENCE_WIDTH
     window_height: int = REFERENCE_HEIGHT
 
-    # "Folders (341)" header and the first folder row in the left tree.
+    # "Folders (346)" header and the first folder row in the left tree.
     folders_header: Point = Point(50, 141)
     first_folder: Point = Point(85, 163)
     # The folder list panel ends at this x (right) and y (bottom).

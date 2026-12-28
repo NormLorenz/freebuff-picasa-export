@@ -25,7 +25,7 @@ detection are checked only by unit tests.
 
 ## 2) Proof of concept with `11111111`
 
-Yes, it is possible. `11111111` is one of the 341 folders in the Picasa tree,
+Yes, it is possible. `11111111` is one of the 346 folders in the Picasa tree,
 and it has 3 photos. Copy it, and its `.picasa.ini` if present, to a test root,
 then run the tool on that root:
 

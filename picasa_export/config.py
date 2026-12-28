@@ -31,8 +31,8 @@ PHOTO_EXTENSIONS = {
     ".webp",
 }
 
-# Number of folders handled by the GUI loop (step 6: about 341 folders).
-FOLDER_COUNT = 341
+# Number of folders handled by the GUI loop (step 6: about 346 folders).
+FOLDER_COUNT = 346
 
 # Folder name for CSV reports, relative to the current directory.
 REPORTS_DIR_NAME = "reports"

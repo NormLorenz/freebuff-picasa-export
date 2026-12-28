@@ -13,16 +13,18 @@ The application is written in Python. Starting from the root folder
    that have only `.picasa.ini` and `.picasaoriginals` files).
 2. Open the Picasa application and resize it to the correct dimensions (see the
    picture below, which is used for calibration).
-3. Go to the top of the Picasa 'Folders' section and select the topmost folder.
+3. Go to the top of the Picasa 'Folders' section to a folder whose name starts
+   with '20000217' and select that folder.
 4. Right-click 'Select All Pictures'.
-5. If the Save action is not greyed out, click the 'Save (Ctrl+S)' action.
-6. Move down one folder and repeat steps 4 and 5 for about 341 folders, until
+5. If the Save action is not greyed out, click the 'Save (Ctrl+S)' action. Answer
+   the dialog 'Save changes to disk?'
+6. Move down one folder and repeat steps 4 and 5 for about 346 folders, until
    you reach the bottom.
 7. Close the Picasa application.
 8. Go through the root folder and delete all `.picasa.ini` and `.picasaoriginals`
    files.
 9. Go through the root folder and add, update or delete a caption at the bottom
-   of each photo, based on the caption attribute. This step may need a database
+   of each photo, based on the caption attribute. This step needs a database
    that stores each photo and its caption. The database lets the tool see when a
    caption is added, changed or deleted, so it can decide whether to add, update
    or remove the caption, or do nothing.
@@ -72,7 +74,7 @@ flowchart TD
     S2 --> S3[3. Select top folder]
     S3 --> S4[4. Select All Pictures]
     S4 --> S5[5. Click Save if enabled]
-    S5 --> S6[6. Next folder, repeat ~341 times]
+    S5 --> S6[6. Next folder, repeat ~346 times]
     S6 --> S7[7. Close Picasa]
     S7 --> S8[8. Read photo Titles, delete Picasa files]
     S8 --> S9[9. Add, update, delete or keep captions]
@@ -88,7 +90,7 @@ python -m picasa_export --root "G:\My Drive\Pictures\Picasa"
 
 Options:
 
-- `--folders N` - number of folders in the GUI loop (default 341).
+- `--folders N` - number of folders in the GUI loop (default 346).
 - `--reports-dir PATH` - report folder (default `reports`).
 - `--db PATH` - caption database (default `data/captions.db`).
 - `--layout PATH` - JSON file to adjust Picasa window positions.
@@ -131,8 +133,3 @@ caption drawn on the photo. This lets step 9 see an added, changed or deleted
 caption between runs. The caption is drawn on a dark band at the bottom of the
 photo. The stored band height lets a later update or delete remove the old band
 without stacking bands or touching the original photo area.
-
-### TODO: features to build next
-
-- Check the real Picasa window positions on this PC and adjust `--layout`.
-- Test steps 2 to 7 with a real Picasa 3 window.
