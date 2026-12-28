@@ -114,10 +114,9 @@ photo size.
 
 ## Unit tests and Picasa tests in the repository
 
-The test suite uses the `Export` root and the top five folder names
-(`2026_11_12`, `2026_11_05`, `2026_10_22`, `Mactintosh Classic`,
-`2026_07_06`). The `export_root` fixture in `tests/conftest.py` builds the tree
-in a temporary folder named `Export`, so the real
+The test suite uses the `Export` root and folder names based on the top Picasa
+folder (`20000217`). The `export_root` fixture in `tests/conftest.py` builds the
+tree in a temporary folder named `Export`, so the real
 `G:\My Drive\Pictures\Export` folder is not changed.
 
 | Test file | Driver | What it checks |

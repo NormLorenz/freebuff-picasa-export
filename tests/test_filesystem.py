@@ -1,8 +1,6 @@
 from pathlib import Path
 
-from conftest import make_photo, write_ini
-
-from picasa_export.config import TOP_FIVE_FOLDERS
+from conftest import TEST_FOLDERS, make_photo, write_ini
 from picasa_export.filesystem import (
     delete_empty_folders,
     delete_picasa_files,
@@ -16,12 +14,12 @@ def test_empty_folders_include_only_picasa_markers(export_root: Path):
     empty = find_empty_folders(export_root)
     names = {path.relative_to(export_root).as_posix() for path in empty}
 
-    assert TOP_FIVE_FOLDERS[3] in names  # only .picasa.ini and .picasaoriginals
-    assert f"{TOP_FIVE_FOLDERS[2]}/nested_empty" in names
-    assert f"{TOP_FIVE_FOLDERS[4]}/empty_child" in names
+    assert TEST_FOLDERS[3] in names  # only .picasa.ini and .picasaoriginals
+    assert f"{TEST_FOLDERS[2]}/nested_empty" in names
+    assert f"{TEST_FOLDERS[4]}/empty_child" in names
     assert "" not in names  # root is never returned
-    assert TOP_FIVE_FOLDERS[0] not in names
-    assert TOP_FIVE_FOLDERS[1] not in names
+    assert TEST_FOLDERS[0] not in names
+    assert TEST_FOLDERS[1] not in names
 
 
 def test_delete_empty_folders_keeps_folders_with_photos(export_root: Path):
@@ -29,10 +27,10 @@ def test_delete_empty_folders_keeps_folders_with_photos(export_root: Path):
     deleted_names = {path.relative_to(export_root).as_posix() for path in deleted}
 
     assert export_root.exists()
-    assert TOP_FIVE_FOLDERS[3] in deleted_names
-    assert f"{TOP_FIVE_FOLDERS[2]}/nested_empty" in deleted_names
-    assert not (export_root / TOP_FIVE_FOLDERS[3]).exists()
-    for folder_name in (TOP_FIVE_FOLDERS[0], TOP_FIVE_FOLDERS[1], TOP_FIVE_FOLDERS[2], TOP_FIVE_FOLDERS[4]):
+    assert TEST_FOLDERS[3] in deleted_names
+    assert f"{TEST_FOLDERS[2]}/nested_empty" in deleted_names
+    assert not (export_root / TEST_FOLDERS[3]).exists()
+    for folder_name in (TEST_FOLDERS[0], TEST_FOLDERS[1], TEST_FOLDERS[2], TEST_FOLDERS[4]):
         assert (export_root / folder_name).is_dir()
 
 

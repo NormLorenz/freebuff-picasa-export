@@ -31,8 +31,8 @@ The application is written in Python. Starting from the root folder
 10. Report the results of all the operations above in a CSV file with a date and
    time stamp placed in a folder called `reports`.
 
-Also create several tests that use the top five Picasa folders using and the root
-folder `G:\My Drive\Pictures\Export`.
+Also create several tests that use the top Picasa folder (`20000217`) and the
+root folder `G:\My Drive\Pictures\Export`.
 
 ![Picasa window used for calibration](<Screenshot 2026-12-24 061943.png>)
 
@@ -55,7 +55,7 @@ flowchart LR
     P --> REP[report.py]
 ```
 
-- `picasa_export/config.py` - default paths, top five folder names, extensions.
+- `picasa_export/config.py` - default paths, top folder name, extensions.
 - `picasa_export/calibration.py` - Picasa window positions from the screenshot.
 - `picasa_export/filesystem.py` - empty folder cleanup and Picasa file cleanup.
 - `picasa_export/gui.py` - Picasa 3 window controls with pyautogui.
@@ -98,7 +98,7 @@ Options:
 - `--skip-gui` - skip steps 2 to 7.
 - `--skip-empty-cleanup` - skip step 1.
 
-To start with a test tree, use the Export root and five folders:
+To start with a test tree, use the Export root and the test folders:
 
 ```
 python -m picasa_export --root "G:\My Drive\Pictures\Test" --folders 1
@@ -115,10 +115,9 @@ Each run writes `reports/report_YYYYMMDD_HHMMSS.csv` with the columns
 python -m pytest
 ```
 
-The tests use the `Export` root and the top five Picasa folder names
-(`2026_11_12`, `2026_11_05`, `2026_10_22`, `Mactintosh Classic`,
-`2026_07_06`). They build this tree in a temporary folder named `Export`, so
-the real `G:\My Drive\Pictures\Export` folder is not changed. A fake driver
+The tests use the `Export` root and folder names based on the top Picasa folder
+(`20000217`). They build this tree in a temporary folder named `Export`, so the
+real `G:\My Drive\Pictures\Export` folder is not changed. A fake driver
 replaces the Picasa 3 window.
 
 `tests/test_picasa_launch.py` and `tests/test_e2e.py` use the real Picasa 3

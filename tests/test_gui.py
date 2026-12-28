@@ -12,18 +12,16 @@ from picasa_export.calibration import (
 )
 from picasa_export.config import (
     PICASA_ROOT,
-    TOP_FIVE_FOLDERS,
+    TOP_FOLDER,
 )
 from picasa_export.gui import PicasaGui, save_enabled_from_pixels
 from picasa_export.pipeline import PipelineConfig, _run_gui_steps
 from picasa_export.report import Report
 
 
-def test_readme_paths_and_top_five_folders():
+def test_readme_paths_and_top_folder():
     assert str(PICASA_ROOT) == r"G:\My Drive\Pictures\Picasa"
-    assert len(TOP_FIVE_FOLDERS) == 5
-    assert TOP_FIVE_FOLDERS[0] == "2026_11_12"
-    assert TOP_FIVE_FOLDERS[4] == "2026_07_06"
+    assert TOP_FOLDER == "20000217"
 
 
 def test_scale_point_uses_window_size():

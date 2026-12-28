@@ -2,6 +2,7 @@ from pathlib import Path
 
 from conftest import add_iptc_caption, make_photo, write_ini
 
+from picasa_export.config import TOP_FOLDER
 from picasa_export.database import CaptionDatabase
 from picasa_export.photo_metadata import (
     harvest_photo_captions,
@@ -40,26 +41,26 @@ def test_read_photo_caption_uses_iptc_when_xmp_is_missing(tmp_path: Path):
 
 def test_harvest_stores_titles_and_clears_missing_ones(tmp_path: Path):
     root = tmp_path / "Export"
-    folder = root / "2026_11_12"
+    folder = root / TOP_FOLDER
     make_photo(folder / "a.jpg", caption="Hello")
     make_photo(folder / "b.jpg")
 
     with CaptionDatabase(tmp_path / "captions.db") as db:
-        db.set_desired("2026_11_12/b.jpg", "Old caption")
+        db.set_desired(f"{TOP_FOLDER}/b.jpg", "Old caption")
         stats = harvest_photo_captions(root, db)
 
         assert stats == {"photos": 2, "updated": 1, "cleared": 1}
-        assert db.get("2026_11_12/a.jpg").desired_caption == "Hello"
-        assert db.get("2026_11_12/a.jpg").folder == "2026_11_12"
-        assert db.get("2026_11_12/b.jpg").desired_caption is None
+        assert db.get(f"{TOP_FOLDER}/a.jpg").desired_caption == "Hello"
+        assert db.get(f"{TOP_FOLDER}/a.jpg").folder == TOP_FOLDER
+        assert db.get(f"{TOP_FOLDER}/b.jpg").desired_caption is None
 
 
 def test_harvest_ignores_caption_lines_in_picasa_ini(tmp_path: Path):
     root = tmp_path / "Export"
-    folder = root / "Mactintosh Classic"
+    folder = root / "Other Folder"
     make_photo(folder / "Photo.JPG")
     write_ini(folder, "[photo.jpg]\ncaption=From ini\n")
 
     with CaptionDatabase(tmp_path / "captions.db") as db:
         harvest_photo_captions(root, db)
-        assert db.get("Mactintosh Classic/Photo.JPG").desired_caption is None
+        assert db.get("Other Folder/Photo.JPG").desired_caption is None

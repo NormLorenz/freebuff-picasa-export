@@ -1,8 +1,8 @@
 """Shared fixtures for the Picasa Folder Export tests.
 
-The tests use the ``Export`` root and the top five Picasa folder names from
-``config.TOP_FIVE_FOLDERS``.  They build the tree in a temporary folder named
-``Export`` so the real Google Drive folder is never changed.
+The tests use the ``Export`` root and folder names based on the top Picasa
+folder name from ``config.TOP_FOLDER``.  They build the tree in a temporary
+folder named ``Export`` so the real Google Drive folder is never changed.
 """
 
 from __future__ import annotations
@@ -15,8 +15,12 @@ import pytest
 from PIL import Image
 
 from picasa_export.calibration import PicasaLayout
-from picasa_export.config import TOP_FIVE_FOLDERS
+from picasa_export.config import TOP_FOLDER
 from picasa_export.gui import PicasaDriver
+
+TEST_FOLDERS = (TOP_FOLDER,) + tuple(
+    f"{TOP_FOLDER}_{index}" for index in range(2, 6)
+)
 
 
 def xmp_with_title(title: str) -> bytes:
@@ -130,10 +134,10 @@ class FakePicasaDriver(PicasaDriver):
 
 @pytest.fixture
 def export_root(tmp_path: Path) -> Path:
-    """Temporary Export tree with the top five Picasa folders."""
+    """Temporary Export tree with test folders based on the top folder name."""
     root = tmp_path / "Export"
     root.mkdir()
-    f1, f2, f3, f4, f5 = (root / name for name in TOP_FIVE_FOLDERS)
+    f1, f2, f3, f4, f5 = (root / name for name in TEST_FOLDERS)
 
     # Folder 1: two photos, one caption, Picasa originals folder.
     make_photo(f1 / "a.jpg", caption="Sunset at the lake")

@@ -39,10 +39,9 @@ handles one folder. Two limits:
 
 - The new screenshot shows `11111111` near the bottom of the list, not the top.
   A POC on the full Picasa tree would need about 330 `down` presses to reach it.
-- The README test description and `TOP_FIVE_FOLDERS` still name the old top five
-  folders. The new screenshot shows different top folders: `2025-01-03`,
-  `2025-01-04`, `2026_01_16`, `2026_07_06`, `2026_10_22`. Tell me if you want
-  the tests moved to the new top folders, or `11111111` added to them.
+- The README test description and tests now use the top folder name
+  `20000217` (`TOP_FOLDER` in `picasa_export/config.py`). The top folder changed
+  from the old folder names, so the tests no longer use those names.
 
 ## 3) Test that fires up and closes Picasa
 

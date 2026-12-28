@@ -16,15 +16,9 @@ E2E_FOLDERS = (
 E2E_FOLDER_COUNT = len(E2E_FOLDERS)
 E2E_DB_PATH = Path("data") / "captions_e2e.db"
 
-# Top five folders shown in the Picasa calibration screenshot.
-# They are also used by the test suite.
-TOP_FIVE_FOLDERS = (
-    "2026_11_12",
-    "2026_11_05",
-    "2026_10_22",
-    "Mactintosh Classic",
-    "2026_07_06",
-)
+# Top folder in the Picasa folder list.
+# It is also used by the test suite.
+TOP_FOLDER = "20000217"
 
 # Picasa metadata markers removed in steps 1 and 8.
 PICASA_INI_NAME = ".picasa.ini"
