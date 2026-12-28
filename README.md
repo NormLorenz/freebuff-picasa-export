@@ -121,10 +121,17 @@ The tests use the `Export` root and the top five Picasa folder names
 the real `G:\My Drive\Pictures\Export` folder is not changed. A fake driver
 replaces the Picasa 3 window.
 
-`tests/test_picasa_launch.py` is the one test that uses the real Picasa 3
-window. It opens Picasa 3 and closes it, then checks that the window is gone.
-It is skipped on other systems, when Picasa 3 is not installed, or when Picasa 3
-is already open. Set `PICASA_EXE` to point to another executable.
+`tests/test_picasa_launch.py` and `tests/test_e2e.py` use the real Picasa 3
+window. The launch test opens Picasa 3 and closes it, then checks that the
+window is gone. It is skipped on other systems, when Picasa 3 is not installed,
+or when Picasa 3 is already open. Set `PICASA_EXE` to point to another
+executable.
+
+The E2E test in `tests/test_e2e.py` runs all ten steps, then runs the pipeline
+two more times with the same caption database. It checks kept captions, a
+changed Title and a removed Title. It uses the `Test` root and changes files in
+that root. It is skipped on other systems, when Picasa 3 is not installed, when
+Picasa 3 is already open, or when the `Test` root is missing. See `E2E.md`.
 
 ## Project brief
 

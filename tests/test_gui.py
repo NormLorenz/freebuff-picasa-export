@@ -11,7 +11,6 @@ from picasa_export.calibration import (
     scale_point,
 )
 from picasa_export.config import (
-    EXPORT_ROOT,
     PICASA_ROOT,
     TOP_FIVE_FOLDERS,
 )
@@ -22,7 +21,6 @@ from picasa_export.report import Report
 
 def test_readme_paths_and_top_five_folders():
     assert str(PICASA_ROOT) == r"G:\My Drive\Pictures\Picasa"
-    assert str(EXPORT_ROOT) == r"G:\My Drive\Pictures\Export"
     assert len(TOP_FIVE_FOLDERS) == 5
     assert TOP_FIVE_FOLDERS[0] == "2026_11_12"
     assert TOP_FIVE_FOLDERS[4] == "2026_07_06"

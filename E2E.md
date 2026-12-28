@@ -131,6 +131,7 @@ in a temporary folder named `Export`, so the real
 | `tests/test_picasa_launch.py` | real `PicasaGui` | Open Picasa 3 and close it |
 | `tests/test_picasa_save.py` | real `PicasaGui` | Select the `Test (1)` folder and save with `Ctrl+S` (currently marked `skip`) |
 | `tests/test_picasa_folders.py` | real `PicasaGui` | Walk the folder list from the `20000217` folder down 50 rows |
+| `tests/test_e2e.py` | real `Pipeline` and `PicasaGui` | All ten steps on the `Test` root, second run, changed Title, removed Title |
 
 Run the whole suite:
 
@@ -138,9 +139,16 @@ Run the whole suite:
 python -m pytest
 ```
 
-The three real Picasa tests skip on a system that is not Windows, when the
+Run the E2E test alone:
+
+```
+python -m pytest tests/test_e2e.py -v -s
+```
+
+The real Picasa tests skip on a system that is not Windows, when the
 Picasa 3 executable is not found, or when Picasa 3 is already open. They need a
-real Windows desktop. Close Picasa 3 before you run them.
+real Windows desktop. Close Picasa 3 before you run them. The E2E test also
+skips when the `Test` root is missing. It changes files in the `Test` root.
 
 ## Environment variables
 

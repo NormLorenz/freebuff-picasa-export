@@ -2,9 +2,19 @@
 
 from pathlib import Path
 
-# Default roots named in README.md.
+# Default root named in README.md.
 PICASA_ROOT = Path(r"G:\My Drive\Pictures\Picasa")
-EXPORT_ROOT = Path(r"G:\My Drive\Pictures\Export")
+
+# End-to-end test root and Picasa folders named in E2E.md.
+E2E_ROOT = Path(r"G:\My Drive\Pictures\Test")
+E2E_FOLDERS = (
+    "11111111",
+    "subsubfolder1",
+    "11111112",
+    "subsubfolder2",
+)
+E2E_FOLDER_COUNT = len(E2E_FOLDERS)
+E2E_DB_PATH = Path("data") / "captions_e2e.db"
 
 # Top five folders shown in the Picasa calibration screenshot.
 # They are also used by the test suite.
