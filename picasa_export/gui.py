@@ -236,6 +236,20 @@ class PicasaGui(PicasaDriver):
         pyautogui.press("down")
         self._wait()
 
+    def read_selected_folder_name(self) -> str:
+        """Read the selected folder list row without changing any files."""
+        region = self._folder_list_region()
+        image = self._pyautogui().screenshot(region=region).convert("RGB")
+        center = self._highlighted_row_center(image)
+        if center is None:
+            raise LookupError("No selected row in Picasa folder list")
+        name = self._read_selected_text(image, center)
+        print(
+            f"[read_selected_folder_name] row y={center} {name!r}",
+            flush=True,
+        )
+        return name
+
     @staticmethod
     def _ocr_lines(image, scale: int = 3) -> list[tuple[int, int, str]]:
         """Return (x, y, text) lines from *image* with Windows OCR."""

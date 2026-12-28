@@ -89,6 +89,39 @@ Options that the E2E test uses:
 The command returns 0 when no operation failed, and 1 when the root is missing
 or when the report has a failed row.
 
+## Read-only folder walk E2E test
+
+`test_e2e_walk_four_folders_read_only` in `tests/test_e2e.py` checks the Picasa
+folder list without changing files. It uses the real `PicasaGui` only. It does
+not call `run_pipeline`, because the pipeline deletes files (steps 1 and 8),
+changes photos (step 9), and writes a CSV report (step 10).
+
+The test does these steps:
+
+1. Records the size and modification time of every file and folder under the
+   `Test` root.
+2. Opens Picasa 3 and resizes the window.
+3. Selects the top folder in the `Folders` list.
+4. Reads the selected name with OCR, then presses `Down` to move to the next
+   row. It reads four names in total, in this order: `11111111`,
+   `subsubfolder1`, `11111112`, `subsubfolder2`.
+5. Closes Picasa 3.
+6. Checks that the folder tree under `Test` is the same as before the test.
+
+It does not select pictures, click Save, change a caption, delete `.picasa.ini`
+files or `.picasaoriginals` folders, open the caption database, or write a
+report, folder list, or failure image. Windows OCR uses a temporary screenshot
+file and removes it after each read.
+
+It skips on the same conditions as the full E2E test: not Windows, no Picasa 3,
+Picasa 3 already open, or missing `Test` root.
+
+Run it alone:
+
+```
+python -m pytest tests/test_e2e.py -k read_only -v -s
+```
+
 ## Expected results
 
 After a clean run on the `Test` root:
@@ -130,7 +163,7 @@ tree in a temporary folder named `Export`, so the real
 | `tests/test_picasa_launch.py` | real `PicasaGui` | Open Picasa 3 and close it |
 | `tests/test_picasa_save.py` | real `PicasaGui` | Select the `Test (1)` folder and save with `Ctrl+S` (currently marked `skip`) |
 | `tests/test_picasa_folders.py` | real `PicasaGui` | Walk the folder list from the `20000217` folder down 50 rows |
-| `tests/test_e2e.py` | real `Pipeline` and `PicasaGui` | All ten steps on the `Test` root, second run, changed Title, removed Title |
+| `tests/test_e2e.py` | real `Pipeline` and `PicasaGui` | All ten steps on the `Test` root, second run, changed Title, removed Title; read-only walk of the four E2E folders |
 
 Run the whole suite:
 

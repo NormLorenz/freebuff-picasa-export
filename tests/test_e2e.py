@@ -32,6 +32,7 @@ from picasa_export.config import (
     DEFAULT_PICASA_EXE,
     E2E_DB_PATH,
     E2E_FOLDER_COUNT,
+    E2E_FOLDERS,
     E2E_ROOT,
     REPORTS_DIR_NAME,
 )
@@ -40,6 +41,7 @@ from picasa_export.filesystem import (
     find_picasa_markers,
     list_photos,
 )
+from picasa_export.gui import PicasaGui
 from picasa_export.photo_metadata import read_photo_caption
 from picasa_export.pipeline import PipelineConfig, run_pipeline
 from picasa_export.report import FIELDNAMES
@@ -72,6 +74,54 @@ def _photo_captions(root: Path) -> dict[str, str | None]:
 
 def _rows(report, action: str):
     return [row for row in report.rows if row.action == action]
+
+
+def _tree_snapshot(root: Path) -> dict[str, tuple]:
+    snapshot: dict[str, tuple] = {}
+    for path in sorted(root.rglob("*")):
+        key = path.relative_to(root).as_posix()
+        if path.is_dir():
+            snapshot[key] = ("dir",)
+        else:
+            info = path.stat()
+            snapshot[key] = ("file", info.st_size, info.st_mtime_ns)
+    return snapshot
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Picasa 3 runs only on Windows")
+def test_e2e_walk_four_folders_read_only():
+    """Walk the four E2E folders through Picasa without changing files."""
+    exe = _picasa_exe()
+    if not exe.exists():
+        pytest.skip(f"Picasa 3 not found at {exe}. Start Picasa 3 or set PICASA_EXE.")
+    if not E2E_ROOT.is_dir():
+        pytest.skip(f"E2E root not found: {E2E_ROOT}")
+    if _picasa_window_open():
+        pytest.skip("Picasa 3 is already open; close it before running this test.")
+
+    before = _tree_snapshot(E2E_ROOT)
+    gui = PicasaGui(exe_path=exe, open_timeout=30.0)
+    names: list[str] = []
+    try:
+        gui.open()
+        gui.resize_window()
+        gui.goto_top_folder()
+        for index in range(E2E_FOLDER_COUNT):
+            names.append(gui.read_selected_folder_name())
+            if index < E2E_FOLDER_COUNT - 1:
+                gui.next_folder()
+    finally:
+        gui.close()
+
+    assert gui._window is None
+    assert len(names) == E2E_FOLDER_COUNT, names
+    for expected, actual in zip(E2E_FOLDERS, names):
+        assert PicasaGui._folder_matches(actual, expected), (
+            f"Expected folder {expected!r}, read {actual!r} in {names!r}"
+        )
+    assert _tree_snapshot(E2E_ROOT) == before, (
+        "The read-only E2E test changed files in the Test root"
+    )
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Picasa 3 runs only on Windows")
