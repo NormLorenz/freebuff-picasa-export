@@ -342,14 +342,16 @@ class PicasaGui(PicasaDriver):
         """Return the y center of the dark blue selected row in a list image.
 
         A selected row is about 22 pixels tall and has a blue bar from about
-        x=12 to the right edge.  The sample area starts at x=16 because the
-        pane has a dark left border.  A thin blue bar at the bottom of the
-        folder pane is ignored because it is shorter than 14 pixels.
+        x=12 to the right edge of the wider folder area.  The sample area
+        starts at x=16 because the pane has a dark left border, and it reaches
+        near the right edge of the image.  The image does not include the
+        scrollbar.  A thin blue bar at the bottom of the folder pane is
+        ignored because it is shorter than 14 pixels.
         """
         width, height = image.size
         pixels = image.load()
         x0 = min(16, max(0, width - 1))
-        x1 = min(216, width)
+        x1 = min(width, max(x0 + 1, width - 4))
         threshold = max(1, (x1 - x0) // 2)
         runs: list[list[int]] = []
         for y in range(height):

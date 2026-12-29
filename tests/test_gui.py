@@ -26,8 +26,8 @@ def test_readme_paths_and_top_folder():
 
 def test_scale_point_uses_window_size():
     layout = load_layout()
-    assert scale_point(Point(100, 200), 0, 0, 1124, 722, layout) == (100, 200)
-    assert scale_point(Point(100, 200), 10, 20, 2248, 1444, layout) == (210, 420)
+    assert scale_point(Point(100, 200), 0, 0, 1102, 710, layout) == (100, 200)
+    assert scale_point(Point(100, 200), 10, 20, 2204, 1420, layout) == (210, 420)
 
 
 def test_load_layout_overrides_fields(tmp_path: Path):
@@ -46,7 +46,7 @@ def test_load_layout_overrides_fields(tmp_path: Path):
     assert layout.first_folder == Point(80, 300)
     assert layout.select_all_menu_offset == Point(30, 12)
     assert layout.save_min_colorful_pixels == 90
-    assert layout.window_width == 1124
+    assert layout.window_width == 1102
 
     bad = tmp_path / "bad.json"
     bad.write_text(json.dumps({"unknown_field": 1}), encoding="utf-8")
@@ -73,15 +73,16 @@ def test_highlighted_row_center_finds_slate_blue_row():
 def test_highlighted_row_center_ignores_thin_blue_bar_and_left_margin():
     from PIL import Image
 
-    # Like a live Picasa folder list: dark left margin, a 22 px selected row
-    # that starts at x=12, and a 6 px blue bar at the bottom.
-    image = Image.new("RGB", (245, 120), (243, 243, 243))
+    # Like a live Picasa folder list with the wider folder area: dark left
+    # margin, a 22 px selected row that starts at x=12, and a 6 px blue bar
+    # at the bottom.  The image does not include the scrollbar.
+    image = Image.new("RGB", (277, 120), (243, 243, 243))
     pixels = image.load()
     for y in range(120):
         for x in range(12):
             pixels[x, y] = (25, 25, 25)
     for y in list(range(40, 62)) + list(range(114, 120)):
-        for x in range(12, 245):
+        for x in range(12, 277):
             pixels[x, y] = (37, 100, 139)
     assert PicasaGui._highlighted_row_center(image) == 50
     assert PicasaGui._highlighted_row_center(_row_image(range(0, 0))) is None

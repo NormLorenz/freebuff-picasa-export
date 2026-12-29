@@ -1,6 +1,6 @@
 """Calibrated positions of Picasa 3 controls.
 
-The values come from ``Screenshot 2026-12-24 061943.png`` (1124 x 722 pixels).
+The values come from ``Screenshot 2026-12-29 081441.png`` (1102 x 710 pixels).
 They are in pixel space of that window.  At run time each point is scaled to
 the real window size, so a different DPI does not move the clicks.
 
@@ -20,8 +20,8 @@ from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 from typing import Any
 
-REFERENCE_WIDTH = 1124
-REFERENCE_HEIGHT = 722
+REFERENCE_WIDTH = 1102
+REFERENCE_HEIGHT = 710
 WINDOW_TITLE = "Picasa 3"
 
 
@@ -41,10 +41,12 @@ class PicasaLayout:
     folders_header: Point = Point(50, 141)
     first_folder: Point = Point(85, 163)
     # The folder list panel ends at this x (right) and y (bottom).
-    folder_list_right: int = 245
-    folder_list_bottom: int = 615
+    # In the wider folder area the list text ends at x=276, the scrollbar
+    # starts at x=277, and the blue status bar starts at y=606.
+    folder_list_right: int = 277
+    folder_list_bottom: int = 606
     # Point inside the folder list.  The mouse wheel scrolls the list here.
-    folder_list_center: Point = Point(120, 360)
+    folder_list_center: Point = Point(140, 360)
 
     # Right-click inside the photo area, then click the context menu item.
     photo_right_click: Point = Point(600, 430)
@@ -52,7 +54,7 @@ class PicasaLayout:
 
     # "Save (Ctrl+S)" floppy icon in the folder toolbar.
     # In the screenshot the icon is disabled (grey-blue): 59 colourful pixels.
-    save_icon_center: Point = Point(418, 154)
+    save_icon_center: Point = Point(458, 154)
     save_icon_half_width: int = 12
     save_icon_half_height: int = 12
     # The icon has colour when enabled.  It is grey when disabled.

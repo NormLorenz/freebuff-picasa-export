@@ -35,7 +35,7 @@ The application is written in Python. Starting from the root folder
 Also create several tests that use the top Picasa folder (`20000217`) and the
 root folder `G:\My Drive\Pictures\Export`.
 
-![Picasa window used for calibration](<Screenshot 2026-12-24 061943.png>)
+![Picasa window used for calibration](<Screenshot 2026-12-29 081441.png>)
 
 ## Summary
 

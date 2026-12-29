@@ -16,8 +16,8 @@ The E2E test runs the ten steps in order:
 
 1. Delete empty folders under the E2E root, including folders that hold only
    `.picasa.ini` and `.picasaoriginals`.
-2. Open Picasa 3 and resize the window to the calibration size (`1124 x 722`,
-   from `Screenshot 2026-12-24 061943.png`).
+2. Open Picasa 3 and resize the window to the calibration size (`1102 x 710`,
+   from `Screenshot 2026-12-29 081441.png`).
 3. Select the top folder in the Picasa `Folders` list.
 4. Right-click the photo area and click `Select All Pictures`.
 5. If the Save icon is not greyed out, click `Save (Ctrl+S)` and answer the
@@ -206,7 +206,7 @@ python -m pytest tests/test_picasa_save.py -v
 
 ## Known limits
 
-- The calibration values come from `Screenshot 2026-12-24 061943.png`. They are
+- The calibration values come from `Screenshot 2026-12-29 081441.png`. They are
   checked by unit tests only. They are not yet checked against the real Picasa
   window.
 - Windows OCR can misread some folder names (for example `11111111 (3)`). It
