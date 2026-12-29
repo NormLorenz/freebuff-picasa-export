@@ -216,3 +216,7 @@ python -m pytest tests/test_picasa_save.py -v
   marked `skip`.
 - The E2E test changes files in the `Test` root. Use a copy of the photos, and
   keep the production `Picasa` root out of the test.
+
+
+TODO:
+- There is a basic flaw in the test and production logic. Both should scroll to the top folder (TOP_FOLDER) first. Test should walk through the tree and find the four specified folders while production should walk through the complete tree. The tree currently has 346 folders. The top folder is "20000217" and the bottom folder is "ZZ Wilhelmshaven Germany". A full walk through all folders could take 30 minutes or more.
