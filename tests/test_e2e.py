@@ -34,6 +34,7 @@ from picasa_export.config import (
     E2E_FOLDER_COUNT,
     E2E_FOLDERS,
     E2E_ROOT,
+    FOLDER_COUNT,
     REPORTS_DIR_NAME,
 )
 from picasa_export.filesystem import (
@@ -105,19 +106,15 @@ def test_e2e_walk_four_folders_read_only():
     try:
         gui.open()
         gui.resize_window()
-        gui.goto_top_folder()
-        for index in range(E2E_FOLDER_COUNT):
-            names.append(gui.read_selected_folder_name())
-            if index < E2E_FOLDER_COUNT - 1:
-                gui.next_folder()
+        names = gui.walk_folders(None, wanted_names=E2E_FOLDERS)
     finally:
         gui.close()
 
     assert gui._window is None
-    assert len(names) == E2E_FOLDER_COUNT, names
-    for expected, actual in zip(E2E_FOLDERS, names):
-        assert PicasaGui._folder_matches(actual, expected), (
-            f"Expected folder {expected!r}, read {actual!r} in {names!r}"
+    assert names, "No folder names were read"
+    for expected in E2E_FOLDERS:
+        assert any(PicasaGui._folder_matches(actual, expected) for actual in names), (
+            f"Expected folder {expected!r} was not found in {names!r}"
         )
     assert _tree_snapshot(E2E_ROOT) == before, (
         "The read-only E2E test changed files in the Test root"
@@ -142,7 +139,8 @@ def test_e2e_pipeline_on_test_root():
         root=E2E_ROOT,
         reports_dir=reports_dir,
         db_path=db_path,
-        folder_count=E2E_FOLDER_COUNT,
+        folder_count=FOLDER_COUNT,
+        target_folders=E2E_FOLDERS,
         run_gui=True,
         clean_empty=True,
         picasa_exe=exe,
@@ -168,7 +166,7 @@ def test_e2e_pipeline_on_test_root():
     saves = _rows(first.report, "save")
     assert len(saves) == E2E_FOLDER_COUNT
     assert all(row.status in ("applied", "skipped") for row in saves)
-    assert len(_rows(first.report, "next_folder")) == E2E_FOLDER_COUNT - 1
+    assert len(_rows(first.report, "next_folder")) >= E2E_FOLDER_COUNT - 1
     assert len(_rows(first.report, "close_picasa")) == 1
 
     # Step 1: no empty folder remains after the cleanup.

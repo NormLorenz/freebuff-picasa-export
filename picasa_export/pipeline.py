@@ -9,6 +9,7 @@ from pathlib import Path
 from .calibration import load_layout
 from .captions import sync_captions
 from .config import (
+    BOTTOM_FOLDER,
     DEFAULT_DB_PATH,
     DEFAULT_PICASA_EXE,
     FOLDER_COUNT,
@@ -32,6 +33,8 @@ class PipelineConfig:
     reports_dir: Path = Path(REPORTS_DIR_NAME)
     db_path: Path = DEFAULT_DB_PATH
     folder_count: int = FOLDER_COUNT
+    target_folders: tuple[str, ...] | None = None
+    bottom_folder: str | None = BOTTOM_FOLDER
     run_gui: bool = True
     clean_empty: bool = True
     layout_path: Path | None = None
@@ -49,6 +52,31 @@ class PipelineResult:
 def _folder_of(root: Path, path: Path) -> str:
     key = relative_key(root, path)
     return key.rsplit("/", 1)[0] if "/" in key else ""
+
+
+def _process_folder(
+    driver: PicasaDriver,
+    report: Report,
+    position: int,
+) -> None:
+    """Run steps 4 and 5 for the selected folder."""
+    driver.select_all_pictures()
+    report.add(4, "select_all_pictures", "ok", detail=f"folder {position}")
+    saved = driver.click_save_if_enabled()
+    if saved:
+        report.add(
+            5,
+            "save",
+            "applied",
+            detail=f"folder {position}: clicked Save (Ctrl+S)",
+        )
+    else:
+        report.add(
+            5,
+            "save",
+            "skipped",
+            detail=f"folder {position}: Save is greyed out",
+        )
 
 
 def _run_gui_steps(
@@ -77,31 +105,42 @@ def _run_gui_steps(
         driver.goto_top_folder()
         report.add(3, "select_top_folder", "ok")
 
-        for index in range(config.folder_count):
-            position = index + 1
-
-            driver.select_all_pictures()
-            report.add(4, "select_all_pictures", "ok", detail=f"folder {position}")
-
-            saved = driver.click_save_if_enabled()
-            if saved:
-                report.add(
-                    5,
-                    "save",
-                    "applied",
-                    detail=f"folder {position}: clicked Save (Ctrl+S)",
-                )
+        targets = tuple(config.target_folders) if config.target_folders else None
+        found: list[str] = []
+        processed = 0
+        for row in range(config.folder_count):
+            name = driver.current_folder_name()
+            if targets is not None:
+                match = None
+                if name:
+                    for target in targets:
+                        if target in found:
+                            continue
+                        if PicasaGui._folder_matches(name, target):
+                            match = target
+                            break
+                if match is not None:
+                    found.append(match)
+                    processed += 1
+                    _process_folder(driver, report, processed)
             else:
-                report.add(
-                    5,
-                    "save",
-                    "skipped",
-                    detail=f"folder {position}: Save is greyed out",
-                )
-
-            if index < config.folder_count - 1:
+                processed += 1
+                _process_folder(driver, report, processed)
+            if targets is not None and len(found) == len(targets):
+                break
+            if (
+                config.bottom_folder
+                and name
+                and PicasaGui._folder_matches(name, config.bottom_folder)
+            ):
+                break
+            if row < config.folder_count - 1:
                 driver.next_folder()
-                report.add(6, "next_folder", "ok", detail=f"to folder {position + 1}")
+                report.add(6, "next_folder", "ok", detail=f"to row {row + 2}")
+        if targets is not None:
+            missing = [target for target in targets if target not in found]
+            if missing:
+                raise LookupError(f"Folder(s) not found in Picasa tree: {missing!r}")
     except Exception as exc:
         error = f"{type(exc).__name__}: {exc}"
         report.add(6, "gui_automation", "failed", detail=error)

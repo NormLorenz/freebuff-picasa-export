@@ -18,8 +18,9 @@ The application is written in Python. Starting from the root folder
 4. Right-click 'Select All Pictures'.
 5. If the Save action is not greyed out, click the 'Save (Ctrl+S)' action. Answer
    the dialog 'Save changes to disk?'
-6. Move down one folder and repeat steps 4 and 5 for about 346 folders, until
-   you reach the bottom.
+6. Move down one folder and repeat steps 4 and 5 for the complete tree, from
+   `20000217` (`TOP_FOLDER`) to `ZZ Wilhelmshaven Germany` (`BOTTOM_FOLDER`),
+   about 346 folders.
 7. Close the Picasa application.
 8. Go through the root folder and delete all `.picasa.ini` and `.picasaoriginals`
    files.

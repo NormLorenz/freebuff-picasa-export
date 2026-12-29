@@ -97,9 +97,13 @@ def write_ini(folder: Path, text: str) -> Path:
 class FakePicasaDriver(PicasaDriver):
     """Record calls instead of controlling the real Picasa window."""
 
-    def __init__(self, save_states=None):
+    def __init__(self, save_states=None, folder_names=None):
         self.layout = PicasaLayout()
         self.save_states = list(save_states or [])
+        self.folder_names = (
+            list(folder_names) if folder_names is not None else None
+        )
+        self._folder_index = 0
         self.calls: list[str] = []
         self.save_results: list[bool] = []
         self._window_open = False
@@ -111,8 +115,16 @@ class FakePicasaDriver(PicasaDriver):
     def resize_window(self):
         self.calls.append("resize_window")
 
-    def goto_top_folder(self):
+    def goto_top_folder(self, top_name=None):
         self.calls.append("goto_top_folder")
+        self._folder_index = 0
+
+    def current_folder_name(self):
+        if self.folder_names is None:
+            return None
+        if self._folder_index < len(self.folder_names):
+            return self.folder_names[self._folder_index]
+        return None
 
     def select_all_pictures(self):
         self.calls.append("select_all_pictures")
@@ -126,6 +138,7 @@ class FakePicasaDriver(PicasaDriver):
 
     def next_folder(self):
         self.calls.append("next_folder")
+        self._folder_index += 1
 
     def close(self):
         self.calls.append("close")

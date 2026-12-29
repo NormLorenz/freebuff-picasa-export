@@ -101,9 +101,9 @@ The test does these steps:
 1. Records the size and modification time of every file and folder under the
    `Test` root.
 2. Opens Picasa 3 and resizes the window.
-3. Selects the top folder in the `Folders` list.
-4. Reads the selected name with OCR, then presses `Down` to move to the next
-   row. It reads four names in total, in this order: `11111111`,
+3. Scrolls to the top folder (`TOP_FOLDER`, `20000217`) in the `Folders` list.
+4. Walks down the folder tree with the `Down` key and reads each selected name
+   with OCR. It stops when it has found all four folders: `11111111`,
    `subsubfolder1`, `11111112`, `subsubfolder2`.
 5. Closes Picasa 3.
 6. Checks that the folder tree under `Test` is the same as before the test.
@@ -127,9 +127,13 @@ python -m pytest tests/test_e2e.py -k read_only -v -s
 After a clean run on the `Test` root:
 
 - Step 1: empty folders are gone. Folders with photos remain.
-- Steps 2 through 7: the report has one `select_all_pictures` row per folder,
-  one `save` row per folder (`applied` or `skipped`), and a `close_picasa` row.
-  There are `N - 1` `next_folder` rows for `N` folders.
+- Steps 2 through 7: production starts at `TOP_FOLDER` (`20000217`) and walks
+  the complete tree to `BOTTOM_FOLDER` (`ZZ Wilhelmshaven Germany`). The report
+  has one `select_all_pictures` row per folder, one `save` row per folder
+  (`applied` or `skipped`), and a `close_picasa` row. The E2E test sets
+  `target_folders` to the four test folders, so steps 4 and 5 run only for
+  those four folders while the walk continues through the tree. The report has
+  `N - 1` `next_folder` rows for `N` rows walked.
 - Step 8: no `.picasa.ini` file and no `.picasaoriginals` folder remains under
   the root. The report has `harvest_captions` and `cleanup_picasa_files` rows.
 - Step 9: the report has `add_caption`, `update_caption`, `delete_caption`, or
@@ -218,5 +222,10 @@ python -m pytest tests/test_picasa_save.py -v
   keep the production `Picasa` root out of the test.
 
 
-TODO:
-- There is a basic flaw in the test and production logic. Both should scroll to the top folder (TOP_FOLDER) first. Test should walk through the tree and find the four specified folders while production should walk through the complete tree. The tree currently has 346 folders. The top folder is "20000217" and the bottom folder is "ZZ Wilhelmshaven Germany". A full walk through all folders could take 30 minutes or more.
+## Folder walk logic
+
+Both the test and production logic scroll to `TOP_FOLDER` (`20000217`) first
+with `PicasaGui.goto_top_folder()`. The test then walks down the tree and stops
+when it finds the four specified folders (`E2E_FOLDERS`). Production walks the
+complete tree down to `BOTTOM_FOLDER` (`ZZ Wilhelmshaven Germany`). The tree
+currently has 346 folders, so a full walk can take 30 minutes or more.

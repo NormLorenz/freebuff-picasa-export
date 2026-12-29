@@ -1,9 +1,9 @@
 """Real Picasa 3 test: walk the folder list from a top folder to a bottom one.
 
-The test clicks inside the folder list, presses Up one time per folder until
-the selected name starts with ``20000217``, then presses Down fifty times
-and writes each selected name to a text file, one name per line, in the
-order seen.  The top folder plus the fifty rows below it are written.
+The test scrolls to the top folder (``TOP_FOLDER``, ``20000217``), then
+presses Down fifty times and writes each selected name to a text file, one
+name per line, in the order seen.  The top folder plus the fifty rows below
+it are written.
 
 It is skipped on other systems, when Picasa 3 is not installed, or when
 Picasa 3 is already open (so an open user window is never closed).
@@ -24,7 +24,7 @@ from pathlib import Path
 
 import pytest
 
-from picasa_export.config import DEFAULT_PICASA_EXE, REPORTS_DIR_NAME
+from picasa_export.config import DEFAULT_PICASA_EXE, REPORTS_DIR_NAME, TOP_FOLDER
 from picasa_export.gui import PicasaGui
 
 
@@ -33,7 +33,7 @@ def _picasa_exe() -> Path:
 
 
 def _top_folder() -> str:
-    return os.environ.get("PICASA_TOP_FOLDER", "20000217")
+    return os.environ.get("PICASA_TOP_FOLDER", TOP_FOLDER)
 
 
 def _down_steps() -> int:

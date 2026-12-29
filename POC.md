@@ -169,14 +169,18 @@ The test is `tests/test_picasa_folders.py`:
 It uses the same start and close steps as test 4.  Then it calls
 `PicasaGui.walk_folders(output_path, top_name, down_steps=50)`:
 
-1. It clicks inside the folder list (at `folder_list_center`).
-2. It reads the selected row with OCR (`_read_selected_text`).  If the name
-   does not start with `20000217`, it presses the Up key one time and reads
-   again.  Set `PICASA_TOP_FOLDER` to use another name.
-3. It reads the selected row, adds the name to the list, and writes the list
+1. It calls `goto_top_folder(top_name)`: clicks inside the folder list (at
+   `folder_list_center`), presses Home to scroll to the top row, reads the
+   selected row with OCR, and presses Up until the name starts with
+   `20000217` (`TOP_FOLDER`).  Set `PICASA_TOP_FOLDER` to use another name.
+2. It reads the selected row, adds the name to the list, and writes the list
    to the file.  Then it presses the Down key one time and reads again.
    After 50 Down presses it stops.  The top folder and the 50 rows below it
    are written.  Set `PICASA_DOWN_STEPS` to use another count.
+3. When `wanted_names` is given, the walk stops when every wanted folder is
+   found.  This is the test walk through the tree for the four E2E folders.
+   When `bottom_name` is given, the walk stops at that folder.  Production
+   walks from `TOP_FOLDER` to `BOTTOM_FOLDER` (`ZZ Wilhelmshaven Germany`).
 4. The file `reports/folders.txt` gets one name per line, in the order seen.
    Set `PICASA_FOLDERS_FILE` to use another file.
 5. Each step prints one line that starts with `[walk_folders]`.  `_folder_base`

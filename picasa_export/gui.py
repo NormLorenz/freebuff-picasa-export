@@ -15,7 +15,7 @@ import time
 from pathlib import Path
 
 from .calibration import PicasaLayout, Point, load_layout, scale_point
-from .config import DEFAULT_PICASA_EXE
+from .config import BOTTOM_FOLDER, DEFAULT_PICASA_EXE, TOP_FOLDER
 
 
 class PicasaDriver:
@@ -27,8 +27,11 @@ class PicasaDriver:
     def resize_window(self) -> None:  # pragma: no cover - interface
         raise NotImplementedError
 
-    def goto_top_folder(self) -> None:  # pragma: no cover - interface
+    def goto_top_folder(self, top_name: str | None = None) -> str | None:  # pragma: no cover - interface
         raise NotImplementedError
+
+    def current_folder_name(self) -> str | None:  # pragma: no cover - interface
+        return None
 
     def select_all_pictures(self) -> None:  # pragma: no cover - interface
         raise NotImplementedError
@@ -173,12 +176,48 @@ class PicasaGui(PicasaDriver):
                 f"{self.layout.window_width}x{self.layout.window_height}"
             )
 
-    def goto_top_folder(self) -> None:
+    def goto_top_folder(self, top_name: str | None = None) -> str:
+        """Click the folder list, scroll to the top, and check *top_name*.
+
+        The top folder is ``TOP_FOLDER`` unless *top_name* is given.  The
+        code presses Home to scroll to the top row, reads the selected row,
+        and presses Up until the row matches *top_name*.  It returns the
+        selected name.
+        """
         pyautogui = self._pyautogui()
-        pyautogui.click(*self._point(self.layout.first_folder))
+        wanted = top_name or TOP_FOLDER
+        x, y = self._point(self.layout.folder_list_center)
+        pyautogui.click(x, y)
         self._wait()
         pyautogui.press("home")
         self._wait()
+        previous = None
+        for step in range(1, 1001):
+            region = self._folder_list_region()
+            image = pyautogui.screenshot(region=region).convert("RGB")
+            center = self._highlighted_row_center(image)
+            if center is None:
+                raise LookupError("No selected row in Picasa folder list")
+            name = self._read_selected_text(image, center)
+            print(
+                f"[goto_top_folder] {step}: row y={center} {name!r}",
+                flush=True,
+            )
+            if self._folder_matches(name, wanted):
+                return name
+            view = image.tobytes()
+            if previous is not None and view == previous:
+                raise LookupError(
+                    f"Top folder not found: {wanted!r} "
+                    f"(selected row reads {name!r})"
+                )
+            previous = view
+            self._press_arrow("up", 1)
+        raise LookupError(f"Top folder not found after 1000 steps: {wanted!r}")
+
+    def current_folder_name(self) -> str:
+        """Return the selected folder name with OCR."""
+        return self.read_selected_folder_name()
 
     def focus_photo_area(self) -> None:
         """Activate Picasa and click the empty photo area to focus its pane.
@@ -742,59 +781,38 @@ class PicasaGui(PicasaDriver):
 
     def walk_folders(
         self,
-        output_path: str | Path,
-        top_name: str,
+        output_path: str | Path | None = None,
+        top_name: str = TOP_FOLDER,
         bottom_name: str | None = None,
         max_folders: int = 1000,
         down_steps: int | None = None,
+        wanted_names=None,
     ) -> list[str]:
-        """Click the folder list, move up to *top_name*, then walk down.
+        """Scroll to *top_name*, then walk down the folder list.
 
-        The code presses Up one time per folder until the highlighted row
-        starts with *top_name*.  Then it presses Down one time per folder.
-        It reads each highlighted name with OCR and writes one name per line
-        to *output_path*.  It stops at a row that starts with *bottom_name*
-        when *bottom_name* is given, or after *down_steps* Down presses when
-        *down_steps* is given.  It returns the names in the order seen.  A
-        trailing ' (n)' photo count is ignored in both names.
+        The code scrolls to the top folder with ``goto_top_folder`` first.
+        Then it presses Down one time per folder and reads each highlighted
+        name with OCR.  It writes one name per line to *output_path* when an
+        output path is given.  It stops in one of these ways:
+
+        - when every name in *wanted_names* has been seen,
+        - at a row that starts with *bottom_name* when it is given,
+        - after *down_steps* Down presses when it is given,
+        - after *max_folders* rows.
+
+        It returns the names in the order seen.  A trailing ' (n)' photo
+        count is ignored in all names.
         """
         pyautogui = self._pyautogui()
-        output = Path(output_path)
-        output.parent.mkdir(parents=True, exist_ok=True)
-        output.write_text("", encoding="utf-8")
-        x, y = self._point(self.layout.folder_list_center)
-        pyautogui.click(x, y)
-        self._wait()
+        output = Path(output_path) if output_path is not None else None
+        if output is not None:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text("", encoding="utf-8")
 
-        # Move up one folder at a time until the top folder is selected.
-        previous = None
-        for step in range(1, max_folders + 1):
-            region = self._folder_list_region()
-            image = pyautogui.screenshot(region=region).convert("RGB")
-            center = self._highlighted_row_center(image)
-            if center is None:
-                raise LookupError("No selected row in Picasa folder list")
-            name = self._read_selected_text(image, center)
-            print(
-                f"[walk_folders] up {step}: row y={center} {name!r}",
-                flush=True,
-            )
-            if self._folder_matches(name, top_name):
-                break
-            view = image.tobytes()
-            if previous is not None and view == previous:
-                raise LookupError(self._walk_error(
-                    "Top", top_name, name, center, image, output
-                ))
-            previous = view
-            self._press_arrow("up", 1)
-        else:
-            raise LookupError(
-                f"Top folder not found after {max_folders} steps: {top_name!r}"
-            )
+        self.goto_top_folder(top_name)
 
-        # Move down one folder at a time until the bottom folder is selected,
-        # or until the requested number of Down presses is done.
+        wanted = list(wanted_names) if wanted_names is not None else None
+        found_wanted: list[str] = []
         names: list[str] = []
         previous = None
         down_presses = 0
@@ -810,20 +828,53 @@ class PicasaGui(PicasaDriver):
                 f"[walk_folders] {len(names)}: row y={center} {name!r}",
                 flush=True,
             )
-            output.write_text("\n".join(names) + "\n", encoding="utf-8")
+            if output is not None:
+                output.write_text("\n".join(names) + "\n", encoding="utf-8")
+            if wanted is not None:
+                for target in wanted:
+                    if target not in found_wanted and self._folder_matches(
+                        name, target
+                    ):
+                        found_wanted.append(target)
+                if len(found_wanted) == len(wanted):
+                    return names
             if bottom_name is not None and self._folder_matches(name, bottom_name):
-                break
+                if wanted is not None:
+                    missing = [t for t in wanted if t not in found_wanted]
+                    raise LookupError(
+                        "Folder(s) not found before bottom folder "
+                        f"{bottom_name!r}: {missing!r}"
+                    )
+                return names
             if down_steps is not None and down_presses >= down_steps:
-                break
+                if wanted is not None:
+                    missing = [t for t in wanted if t not in found_wanted]
+                    if missing:
+                        raise LookupError(
+                            f"Folder(s) not found after {down_steps} steps: "
+                            f"{missing!r}"
+                        )
+                return names
             view = image.tobytes()
             if previous is not None and view == previous:
+                missing = [
+                    t for t in (wanted or ([bottom_name] if bottom_name else []))
+                    if t not in found_wanted
+                ]
                 raise LookupError(self._walk_error(
-                    "Bottom", bottom_name, name, center, image, output
+                    "Folder walk", missing, name, center, image, output
                 ))
             previous = view
             self._press_arrow("down", 1)
             down_presses += 1
-        else:
+        if wanted is not None:
+            missing = [t for t in wanted if t not in found_wanted]
+            if missing:
+                raise LookupError(
+                    f"Folder(s) not found after {max_folders} rows: {missing!r}"
+                )
+            return names
+        if bottom_name is not None:
             raise LookupError(
                 f"Bottom folder not found after {max_folders} folders: {bottom_name!r}"
             )
@@ -832,22 +883,24 @@ class PicasaGui(PicasaDriver):
     def _walk_error(
         self,
         end: str,
-        wanted: str,
+        wanted,
         name: str,
         center: int,
         image,
-        output: Path,
+        output: Path | None,
     ) -> str:
         """Build the error text for a folder walk that stopped early."""
-        fail_path = output.with_suffix(".fail.png")
-        try:
-            image.save(fail_path)
-        except Exception:
-            fail_path = None
+        fail_path = None
+        if output is not None:
+            fail_path = output.with_suffix(".fail.png")
+            try:
+                image.save(fail_path)
+            except Exception:
+                fail_path = None
         rows = self._read_folder_lines(image)
         visible = [(row[1], row[2]) for row in rows]
         return (
-            f"{end} folder not found: {wanted!r}. The selected row stopped "
+            f"{end} stopped before {wanted!r}. The selected row stopped "
             f"at {name!r} (row y={center}). Visible rows: {visible}. "
             f"Folder list image: {fail_path}"
         )

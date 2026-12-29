@@ -16,9 +16,10 @@ E2E_FOLDERS = (
 E2E_FOLDER_COUNT = len(E2E_FOLDERS)
 E2E_DB_PATH = Path("data") / "captions_e2e.db"
 
-# Top folder in the Picasa folder list.
-# It is also used by the test suite.
+# Top and bottom folders in the Picasa folder list.
+# They are also used by the test suite.
 TOP_FOLDER = "20000217"
+BOTTOM_FOLDER = "ZZ Wilhelmshaven Germany"
 
 # Picasa metadata markers removed in steps 1 and 8.
 PICASA_INI_NAME = ".picasa.ini"

@@ -222,6 +222,56 @@ def test_gui_loop_runs_346_folders_by_default():
     assert report.count("skipped") == 345
 
 
+def test_gui_loop_processes_only_target_folders():
+    folders = [
+        "20000217 (18)",
+        "11111111 (3)",
+        "2025-01-03 (14)",
+        "subsubfolder1 (2)",
+        "11111112 (4)",
+        "subsubfolder2 (5)",
+        "ZZ Wilhelmshaven Germany (2)",
+    ]
+    driver = FakePicasaDriver(save_states=[True], folder_names=folders)
+    report = Report()
+    config = PipelineConfig(
+        folder_count=len(folders),
+        run_gui=True,
+        target_folders=(
+            "11111111",
+            "subsubfolder1",
+            "11111112",
+            "subsubfolder2",
+        ),
+    )
+
+    error = _run_gui_steps(config, report, driver)
+
+    assert error is None
+    assert driver.calls.count("goto_top_folder") == 1
+    assert driver.calls.count("select_all_pictures") == 4
+    assert driver.calls.count("click_save_if_enabled") == 4
+    assert driver.calls.count("next_folder") == 5
+
+
+def test_gui_loop_stops_at_bottom_folder():
+    folders = [
+        "20000217 (18)",
+        "11111111 (3)",
+        "ZZ Wilhelmshaven Germany (2)",
+        "After Bottom (1)",
+    ]
+    driver = FakePicasaDriver(folder_names=folders)
+    report = Report()
+    config = PipelineConfig(folder_count=10, run_gui=True)
+
+    error = _run_gui_steps(config, report, driver)
+
+    assert error is None
+    assert driver.calls.count("select_all_pictures") == 3
+    assert driver.calls.count("next_folder") == 2
+
+
 def test_gui_loop_closes_picasa_on_error():
     class BrokenDriver(FakePicasaDriver):
         def select_all_pictures(self):
