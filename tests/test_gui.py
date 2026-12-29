@@ -97,6 +97,13 @@ def test_highlighted_row_center_ignores_other_dark_bands():
     assert PicasaGui._highlighted_row_center(image) == 50
 
 
+def test_highlighted_row_center_finds_row_cut_by_pane_edge():
+    # A selected row at the bottom of the pane can be cut off by the status
+    # bar, so the blue band is shorter than a full 22 px row.
+    assert PicasaGui._highlighted_row_center(_row_image(range(108, 120))) == 113
+    assert PicasaGui._highlighted_row_center(_row_image(range(0, 10))) == 4
+
+
 def test_underscore_variants_finds_baseline_bars():
     from PIL import Image
 

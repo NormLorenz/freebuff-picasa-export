@@ -367,10 +367,43 @@ class PicasaGui(PicasaDriver):
                 else:
                     runs.append([y, y])
         tall = [run for run in runs if run[1] - run[0] >= 13]
-        if not tall:
+        if tall:
+            start, end = max(tall, key=lambda run: run[1] - run[0])
+            return (start + end) // 2
+        # A selected row at the top or bottom edge of the pane can be cut
+        # off by the pane border.  Accept a shorter blue run that touches
+        # an edge of the image.
+        clipped = [
+            run
+            for run in runs
+            if (run[0] == 0 or run[1] == height - 1)
+            and run[1] - run[0] >= 3
+        ]
+        if not clipped:
             return None
-        start, end = max(tall, key=lambda run: run[1] - run[0])
+        start, end = max(clipped, key=lambda run: run[1] - run[0])
         return (start + end) // 2
+
+    def _capture_folder_list(
+        self, attempts: int = 4, delay: float = 0.15
+    ) -> tuple[tuple[int, int, int, int], object, int | None]:
+        """Capture the folder list and find the selected row.
+
+        Picasa can be busy when it redraws the list after a key press, so the
+        capture is tried a few times before it gives up.
+        """
+        pyautogui = self._pyautogui()
+        region = self._folder_list_region()
+        image = None
+        center = None
+        for attempt in range(max(1, attempts)):
+            image = pyautogui.screenshot(region=region).convert("RGB")
+            center = self._highlighted_row_center(image)
+            if center is not None:
+                break
+            if attempt + 1 < attempts:
+                time.sleep(delay)
+        return region, image, center
 
     def _read_folder_lines(
         self, image
@@ -819,11 +852,21 @@ class PicasaGui(PicasaDriver):
         previous = None
         down_presses = 0
         for _ in range(max_folders):
-            region = self._folder_list_region()
-            image = pyautogui.screenshot(region=region).convert("RGB")
-            center = self._highlighted_row_center(image)
+            region, image, center = self._capture_folder_list()
             if center is None:
-                raise LookupError("No selected row in Picasa folder list")
+                fail_path = None
+                if output is not None:
+                    fail_path = output.with_suffix(".fail.png")
+                    try:
+                        image.save(fail_path)
+                    except Exception:
+                        fail_path = None
+                previous_name = names[-1] if names else None
+                raise LookupError(
+                    "No selected row in Picasa folder list after "
+                    f"{previous_name!r} (region {region}). "
+                    f"Folder list image: {fail_path}"
+                )
             name = self._read_selected_text(image, center)
             names.append(name)
             print(
