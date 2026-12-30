@@ -37,11 +37,13 @@ def pytest_runtest_makereport(item, call):
         report.when == "setup" and report.outcome != "passed"
     ):
         message = "" if report.passed else (report.longreprtext or "")
+        folders = getattr(item, "walked_folders", ()) or ()
         save_test_result(
             item.name,
             report.outcome,
             duration_seconds=report.duration,
             message=message,
+            folders=folders,
         )
 
 

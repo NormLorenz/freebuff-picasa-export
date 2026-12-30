@@ -110,8 +110,16 @@ The test does these steps:
 
 It does not select pictures, click Save, change a caption, delete `.picasa.ini`
 files or `.picasaoriginals` folders, open the caption database, or write a
-report, folder list, or failure image. Windows OCR uses a temporary screenshot
-file and removes it after each read.
+pipeline report, folder list, or failure image. Windows OCR uses a temporary
+screenshot file and removes it after each read.
+
+The pytest hook in `tests/conftest.py` writes the test result to
+`reports/test_results_YYYYMMDD_HHMMSS.csv`. Each run writes a new file. The file
+has one line for each folder that the walk reads, in the order seen. The
+columns are `run_at`, `test_name`, `status`, `duration_seconds`, `folder`, and
+`message`. When the test fails, the error text is in the `message` column on
+the first line only. If the test is skipped before the walk, the file has one
+line with an empty `folder`.
 
 It skips on the same conditions as the full E2E test: not Windows, no Picasa 3,
 Picasa 3 already open, or missing `Test` root.
@@ -168,6 +176,7 @@ tree in a temporary folder named `Export`, so the real
 | `tests/test_picasa_save.py` | real `PicasaGui` | Select the `Test (1)` folder and save with `Ctrl+S` (currently marked `skip`) |
 | `tests/test_picasa_folders.py` | real `PicasaGui` | Walk the folder list from the `20000217` folder down 50 rows |
 | `tests/test_e2e.py` | real `Pipeline` and `PicasaGui` | All ten steps on the `Test` root, second run, changed Title, removed Title; read-only walk of the four E2E folders |
+| `tests/test_test_results.py` | none | Test result CSV file name and one row per folder |
 
 Run the whole suite:
 

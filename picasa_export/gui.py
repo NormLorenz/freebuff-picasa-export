@@ -76,6 +76,8 @@ class PicasaGui(PicasaDriver):
         self.settle_seconds = settle_seconds
         self.open_timeout = open_timeout
         self._window = None
+        # Names read during the last walk_folders call, in the order seen.
+        self.walked_names: list[str] = []
 
     # -- helpers ---------------------------------------------------------
     @staticmethod
@@ -856,6 +858,7 @@ class PicasaGui(PicasaDriver):
         wanted = list(wanted_names) if wanted_names is not None else None
         found_wanted: list[str] = []
         names: list[str] = []
+        self.walked_names = names
         previous = None
         down_presses = 0
         for _ in range(max_folders):

@@ -90,8 +90,11 @@ def _tree_snapshot(root: Path) -> dict[str, tuple]:
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Picasa 3 runs only on Windows")
-def test_e2e_walk_four_folders_read_only():
+def test_e2e_walk_four_folders_read_only(request):
     """Walk the four E2E folders through Picasa without changing files."""
+    # The conftest hook reads this list and saves it in the result CSV.
+    walked: list[str] = []
+    request.node.walked_folders = walked
     exe = _picasa_exe()
     if not exe.exists():
         pytest.skip(f"Picasa 3 not found at {exe}. Start Picasa 3 or set PICASA_EXE.")
@@ -108,6 +111,7 @@ def test_e2e_walk_four_folders_read_only():
         gui.resize_window()
         names = gui.walk_folders(None, wanted_names=E2E_FOLDERS)
     finally:
+        walked.extend(gui.walked_names)
         gui.close()
 
     assert gui._window is None
