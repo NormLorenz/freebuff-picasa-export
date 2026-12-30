@@ -23,9 +23,9 @@ The changes are in `picasa_export/calibration.py`:
 I did not test this against the real Picasa window. The clicks and the Save
 detection are checked only by unit tests.
 
-## 2) Proof of concept with `11111111`
+## 2) Proof of concept with `folder1`
 
-Yes, it is possible. `11111111` is one of the 346 folders in the Picasa tree,
+Yes, it is possible. `folder1` is one of the 346 folders in the Picasa tree,
 and it has 3 photos. Copy it, and its `.picasa.ini` if present, to a test root,
 then run the tool on that root:
 
@@ -34,10 +34,10 @@ python -m picasa_export --root "G:\My Drive\Pictures\Test" --folders 1
 ```
 
 Note: `goto_top_folder` clicks the first folder row, then presses `Home`. So if
-the test root contains only `11111111`, it becomes the top row and the loop
+the test root contains only `folder1`, it becomes the top row and the loop
 handles one folder. Two limits:
 
-- The new screenshot shows `11111111` near the bottom of the list, not the top.
+- The new screenshot shows `folder1` near the bottom of the list, not the top.
   A POC on the full Picasa tree would need about 330 `down` presses to reach it.
 - The README test description and tests now use the top folder name
   `20000217` (`TOP_FOLDER` in `picasa_export/config.py`). The top folder changed
@@ -116,7 +116,7 @@ What it does, and nothing else:
    where it stops.
    The selected row has white text on dark blue.  `_read_selected_text()`
    reads it from the raw image, from an inverted copy, or from a black-and-
-   white copy.  OCR can still misread odd names (for example `11111111`),
+   white copy.  OCR can still misread odd names (for example `folder1`),
    but the neighbours above and below the selected row decide the direction,
    so a bad read of the selected row does not stop the search.
 4. It focuses the photo area, then sends `Ctrl+A` to select all photos.
@@ -205,7 +205,7 @@ moved up to mid text height (where OCR reads them as hyphens).  A gap in
 the first read becomes `_` in the second read, so `2012_04_16 (11)` comes
 back whole.  Real hyphens stay hyphens.
 
-OCR can misread some names.  For example, a name like `11111111 (3)` can be
+OCR can misread some names.  For example, a name like `folder1 (4)` can be
 saved in a broken form.  Open the file and check it after the run.
 
 How to run it:

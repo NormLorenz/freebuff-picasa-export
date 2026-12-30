@@ -179,6 +179,13 @@ def test_folder_matches_uses_name_prefix():
     assert PicasaGui._folder_matches("Wilhelmshaven (2)", "Wilhelmshaven Germany") is False
 
 
+def test_folder_matches_accepts_common_ocr_digit_errors():
+    assert PicasaGui._folder_matches("folderl (4)", "folder1") is True
+    assert PicasaGui._folder_matches("subfoIder1 (1)", "subfolder1") is True
+    assert PicasaGui._folder_matches("subfo1der1 (1)", "subfolder1") is True
+    assert PicasaGui._folder_matches("folder2 (1)", "folder1") is False
+
+
 def test_folder_move_uses_alphabetical_order():
     # Rows around a selected row at y=100.
     lines = [
@@ -233,11 +240,10 @@ def test_gui_loop_runs_346_folders_by_default():
 def test_gui_loop_processes_only_target_folders():
     folders = [
         "20000217 (18)",
-        "11111111 (3)",
-        "2025-01-03 (14)",
-        "subsubfolder1 (2)",
-        "11111112 (4)",
-        "subsubfolder2 (5)",
+        "folder1 (4)",
+        "subfolder1 (1)",
+        "folder2 (1)",
+        "subfolder2 (2)",
         "ZZ Wilhelmshaven Germany (2)",
     ]
     driver = FakePicasaDriver(save_states=[True], folder_names=folders)
@@ -246,10 +252,10 @@ def test_gui_loop_processes_only_target_folders():
         folder_count=len(folders),
         run_gui=True,
         target_folders=(
-            "11111111",
-            "subsubfolder1",
-            "11111112",
-            "subsubfolder2",
+            "folder1",
+            "subfolder1",
+            "folder2",
+            "subfolder2",
         ),
     )
 
@@ -259,13 +265,13 @@ def test_gui_loop_processes_only_target_folders():
     assert driver.calls.count("goto_top_folder") == 1
     assert driver.calls.count("select_all_pictures") == 4
     assert driver.calls.count("click_save_if_enabled") == 4
-    assert driver.calls.count("next_folder") == 5
+    assert driver.calls.count("next_folder") == 4
 
 
 def test_gui_loop_stops_at_bottom_folder():
     folders = [
         "20000217 (18)",
-        "11111111 (3)",
+        "folder1 (4)",
         "ZZ Wilhelmshaven Germany (2)",
         "After Bottom (1)",
     ]

@@ -649,10 +649,17 @@ class PicasaGui(PicasaDriver):
         key = " ".join(text.lower().split())
         return re.sub(r"\s*\([^)]*\)\s*$", "", key).strip()
 
+    @staticmethod
+    def _folder_match_key(text: str) -> str:
+        """Return the folder name for matching, with common OCR errors fixed."""
+        key = PicasaGui._folder_base(text)
+        # Windows OCR often reads the digit 1 as l, I or |.
+        return re.sub(r"[li|!]", "1", key)
+
     @classmethod
     def _folder_matches(cls, text: str, wanted: str) -> bool:
         """Return True when *text* starts with *wanted*, minus ' (n)' counts."""
-        return cls._folder_base(text).startswith(cls._folder_base(wanted))
+        return cls._folder_match_key(text).startswith(cls._folder_match_key(wanted))
 
     @staticmethod
     def _row_pitch(lines: list[tuple[int, str]]) -> float:

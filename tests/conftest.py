@@ -17,10 +17,32 @@ from PIL import Image
 from picasa_export.calibration import PicasaLayout
 from picasa_export.config import TOP_FOLDER
 from picasa_export.gui import PicasaDriver
+from picasa_export.test_results import save_test_result
 
 TEST_FOLDERS = (TOP_FOLDER,) + tuple(
     f"{TOP_FOLDER}_{index}" for index in range(2, 6)
 )
+
+READ_ONLY_E2E_TEST = "test_e2e_walk_four_folders_read_only"
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    """Save the result of the read-only E2E test to a CSV file."""
+    outcome = yield
+    report = outcome.get_result()
+    if item.name != READ_ONLY_E2E_TEST:
+        return
+    if report.when == "call" or (
+        report.when == "setup" and report.outcome != "passed"
+    ):
+        message = "" if report.passed else (report.longreprtext or "")
+        save_test_result(
+            item.name,
+            report.outcome,
+            duration_seconds=report.duration,
+            message=message,
+        )
 
 
 def xmp_with_title(title: str) -> bytes:

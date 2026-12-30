@@ -8,13 +8,16 @@ PICASA_ROOT = Path(r"G:\My Drive\Pictures\Picasa")
 # End-to-end test root and Picasa folders named in E2E.md.
 E2E_ROOT = Path(r"G:\My Drive\Pictures\Test")
 E2E_FOLDERS = (
-    "11111111",
-    "subsubfolder1",
-    "11111112",
-    "subsubfolder2",
+    "folder1",
+    "subfolder1",
+    "folder2",
+    "subfolder2",
 )
 E2E_FOLDER_COUNT = len(E2E_FOLDERS)
 E2E_DB_PATH = Path("data") / "captions_e2e.db"
+
+# CSV file that stores results of the read-only E2E test.
+TEST_RESULTS_CSV_PATH = Path("reports") / "test_results.csv"
 
 # Top and bottom folders in the Picasa folder list.
 # They are also used by the test suite.

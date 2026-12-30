@@ -47,13 +47,13 @@ root `G:\My Drive\Pictures\Picasa`, because step 1 and step 8 delete working pro
 
 The E2E test uses these Picasa application folders for steps 2 through 7:
 
-- `11111111`
-- `subsubfolder1`
-- `11111112`
-- `subsubfolder2`
+- `folder1`
+- `subfolder1`
+- `folder2`
+- `subfolder2`
 
-`11111111` is one of the 346 folders in the Picasa tree and has 3 photos (see
-`POC.md`, section 2). The new calibration screenshot shows `11111111` near the
+`folder1` is one of the 346 folders in the Picasa tree and has 4 photos (see
+`POC.md`, section 2). The new calibration screenshot shows `folder1` near the
 bottom of the folder list, not at the top. The E2E test must select the top
 folder in the test tree first. If the test root holds only these folders, the
 first tested folder becomes the top row of the list.
@@ -103,8 +103,8 @@ The test does these steps:
 2. Opens Picasa 3 and resizes the window.
 3. Scrolls to the top folder (`TOP_FOLDER`, `20000217`) in the `Folders` list.
 4. Walks down the folder tree with the `Down` key and reads each selected name
-   with OCR. It stops when it has found all four folders: `11111111`,
-   `subsubfolder1`, `11111112`, `subsubfolder2`.
+   with OCR. It stops when it has found all four folders: `folder1`,
+   `subfolder1`, `folder2`, `subfolder2`.
 5. Closes Picasa 3.
 6. Checks that the folder tree under `Test` is the same as before the test.
 
@@ -209,7 +209,7 @@ python -m pytest tests/test_picasa_save.py -v
 - The calibration values come from `Screenshot 2026-12-29 081441.png`. They are
   checked by unit tests only. They are not yet checked against the real Picasa
   window.
-- Windows OCR can misread some folder names (for example `11111111 (3)`). It
+- Windows OCR can misread some folder names (for example `folder1 (4)`). It
   also drops words with an underscore. The GUI code reads the neighbours above
   and below the selected row to choose the move direction, and it uses two
   copies of the row to restore underscores.
