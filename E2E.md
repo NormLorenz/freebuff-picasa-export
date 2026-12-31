@@ -89,6 +89,93 @@ Options that the E2E test uses:
 The command returns 0 when no operation failed, and 1 when the root is missing
 or when the report has a failed row.
 
+This CLI command runs the pipeline one time only. It does not check the photos
+or the report. See "Difference between the CLI command and the pytest test" below.
+
+## How to run the complete E2E test
+
+`tests/test_e2e.py` has two tests:
+
+1. `test_e2e_walk_four_folders_read_only` - the read-only test. It walks the
+   four Picasa test folders and checks that the `Test` root does not change.
+2. `test_e2e_pipeline_on_test_root` - the complete E2E test. It runs all ten
+   steps: it deletes `.picasa.ini` files and `.picasaoriginals` folders under
+   the `Test` root, moves through the four Picasa test folders, selects all
+   pictures in each folder, and clicks Save. It then runs a second time, then a
+   third time with a changed Title and a removed Title.
+
+### Before you start
+
+Do these steps first:
+
+1. Use Windows and a real desktop.
+2. Install the requirements with `pip install -r requirements.txt`.
+3. Install Picasa 3. Use the default path
+   `C:\Program Files (x86)\Google\Picasa3\Picasa3.exe`, or set the
+   `PICASA_EXE` variable to the real path.
+4. Close Picasa 3. The test skips when Picasa 3 is already open.
+5. Make sure the `Test` root exists at `G:\My Drive\Pictures\Test`.
+   Do not use the production `Picasa` root, because the test changes files.
+6. Make sure the `Test` root has at least two photos with a Title and at least
+   one photo without a Title. The test checks this and fails if the photos are
+   missing.
+7. Open a terminal in the project folder.
+
+### Run the test
+
+Run only the complete E2E test:
+
+```
+python -m pytest tests/test_e2e.py -k pipeline -v -s
+```
+
+Run both tests in `tests/test_e2e.py` (the read-only walk first, then the
+complete test):
+
+```
+python -m pytest tests/test_e2e.py -v -s
+```
+
+### Difference between the CLI command and the pytest test
+
+The command in "How to run" and the `pytest` test both call
+`run_pipeline` with the real `PicasaGui` on the `Test` root. They differ in
+what they set up and what they check.
+
+| Item | CLI command (`python -m picasa_export ... --folders 4`) | `pytest` test (`-k pipeline`) |
+| --- | --- | --- |
+| Number of runs | One run of the pipeline. | Three runs: first run, second run with no change, third run with one changed Title and one removed Title. |
+| Caption database | Uses `data/captions_e2e.db` as it is. Delete the file first if you need an empty database. | Deletes `data/captions_e2e.db` at the start. |
+| Folder loop | Walks 4 rows from the top folder (`--folders 4`) and runs steps 4 and 5 on each row. | Moves through the four E2E folders (`target_folders`) and runs steps 4 and 5 on each. `folder_count` is 346, and the walk stops when it finds all four. |
+| Photo checks | None. | Fails if the root has fewer than two captioned photos or no uncaptioned photo. |
+| Result checks | Checks the exit code only (0 or 1). Prints the report path and the row counts. | Checks the report rows, the photo heights, the captions after each run, and the CSV columns. Fails if a check does not match. |
+| Picasa executable | Uses `--picasa-exe`, or the default path. It does not read the `PICASA_EXE` variable. | Uses the `PICASA_EXE` variable, or the default path. |
+| Exit code | 0 when no operation failed, 1 when the root is missing or a report row is `failed`. | 0 when all checks pass, non-zero on a failed check. Skips when a condition in "Before you start" is not met. |
+
+The CLI command is a quick manual run of the tool on the `Test` root. The
+`pytest` test is the full E2E test: it also proves that captions are kept,
+updated, and deleted as expected.
+
+### What the test does
+
+- It deletes the old caption database `data/captions_e2e.db` at the start.
+- It sets `target_folders` to the four E2E folders. It walks the Picasa
+  folder list from the top folder and stops when it finds all four E2E folders.
+  `folder_count` is 346, so a missing folder can cause a long walk of 30 minutes
+  or more.
+- Steps 1, 8 and 9 change files in the `Test` root.
+- Step 10 writes `reports/report_YYYYMMDD_HHMMSS.csv`.
+- The `pytest` hook writes no test result CSV for this test. That CSV is only
+  for the read-only test.
+
+### How to know it passed
+
+- `pytest` shows `2 passed` (or `1 passed`) and returns exit code 0.
+- No test is skipped. A skip means a condition in "Before you start" is not
+  met.
+- The newest `reports/report_YYYYMMDD_HHMMSS.csv` has no row with `status` =
+  `failed`.
+
 ## Read-only folder walk E2E test
 
 `test_e2e_walk_four_folders_read_only` in `tests/test_e2e.py` checks the Picasa
@@ -116,7 +203,7 @@ screenshot file and removes it after each read.
 The pytest hook in `tests/conftest.py` writes the test result to
 `reports/test_results_YYYYMMDD_HHMMSS.csv`. Each run writes a new file. The file
 has one line for each folder that the walk reads, in the order seen. The
-columns are `run_at`, `test_name`, `status`, `duration_seconds`, `folder`, and
+columns are `test_name`, `status`, `duration_seconds`, `folder`, and
 `message`. When the test fails, the error text is in the `message` column on
 the first line only. If the test is skipped before the walk, the file has one
 line with an empty `folder`.
@@ -140,7 +227,7 @@ After a clean run on the `Test` root:
   has one `select_all_pictures` row per folder, one `save` row per folder
   (`applied` or `skipped`), and a `close_picasa` row. The E2E test sets
   `target_folders` to the four test folders, so steps 4 and 5 run only for
-  those four folders while the walk continues through the tree. The report has
+  those four folders, and the walk stops when it finds all four. The report has
   `N - 1` `next_folder` rows for `N` rows walked.
 - Step 8: no `.picasa.ini` file and no `.picasaoriginals` folder remains under
   the root. The report has `harvest_captions` and `cleanup_picasa_files` rows.
@@ -164,19 +251,22 @@ folder (`20000217`). The `export_root` fixture in `tests/conftest.py` builds the
 tree in a temporary folder named `Export`, so the real
 `G:\My Drive\Pictures\Export` folder is not changed.
 
-| Test file | Driver | What it checks |
-| --- | --- | --- |
-| `tests/test_pipeline_export.py` | `FakePicasaDriver` | All ten steps, report rows, second run, skip options |
-| `tests/test_filesystem.py` | none | Step 1 and step 8 file cleanup |
-| `tests/test_photo_metadata.py` | none | Title from XMP and IPTC, caption harvest |
-| `tests/test_captions.py` | none | Add, update, keep, delete caption and band height |
-| `tests/test_report_cli.py` | none | CSV report, CLI exit codes, `--skip-gui` |
-| `tests/test_gui.py` | `FakePicasaDriver` | Calibration scaling, layout overrides, Save detection, OCR helpers, 346-folder loop, close on error |
-| `tests/test_picasa_launch.py` | real `PicasaGui` | Open Picasa 3 and close it |
-| `tests/test_picasa_save.py` | real `PicasaGui` | Select the `Test (1)` folder and save with `Ctrl+S` (currently marked `skip`) |
-| `tests/test_picasa_folders.py` | real `PicasaGui` | Walk the folder list from the `20000217` folder down 50 rows |
-| `tests/test_e2e.py` | real `Pipeline` and `PicasaGui` | All ten steps on the `Test` root, second run, changed Title, removed Title; read-only walk of the four E2E folders |
-| `tests/test_test_results.py` | none | Test result CSV file name and one row per folder |
+Each test file has one job. The table shows what each test runs against and what it proves.
+
+| Test file | Driver | What it checks | What it does not do |
+| --- | --- | --- | --- |
+| `tests/test_pipeline_export.py` | `FakePicasaDriver` | Runs the ten pipeline steps on a temporary `Export` root. Checks report rows, caption results, the second run, and the skip options. | Does not use real Picasa 3 or real photos. |
+| `tests/test_filesystem.py` | none | Checks step 1 and step 8 file cleanup: empty folder detection and deletion, `.picasa.ini` and `.picasaoriginals` removal, photo listing. | Does not run the pipeline or Picasa. |
+| `tests/test_photo_metadata.py` | none | Reads the photo Title from XMP and IPTC metadata. Checks the caption harvest into the database. | Does not change photos. |
+| `tests/test_captions.py` | none | Adds, updates, keeps, and deletes captions on test photos. Checks caption band height and original photo size. | Does not run the pipeline or Picasa. |
+| `tests/test_report_cli.py` | none | Checks the CSV report name and columns, the CLI exit codes, and `--skip-gui`. | Does not run Picasa. |
+| `tests/test_gui.py` | `FakePicasaDriver` | Checks calibration scaling, layout overrides, Save icon detection, OCR helpers, the 346-folder loop, target-folder filtering, bottom-folder stop, and close on error. | Does not use real Picasa 3. |
+| `tests/test_picasa_launch.py` | real `PicasaGui` | Opens Picasa 3, checks the window, and closes it. | Does not change photos or folders. |
+| `tests/test_picasa_save.py` | real `PicasaGui` | Selects the `Test (1)` folder, selects all pictures, and saves with `Ctrl+S`. It is marked `skip` (on hold). | Does not run while it is marked `skip`. |
+| `tests/test_picasa_folders.py` | real `PicasaGui` | Walks the folder list from `20000217` down 50 rows and writes each name to `reports/folders.txt`. | Does not change photos or folders. |
+| `tests/test_e2e.py` (pipeline test) | real `run_pipeline` and `PicasaGui` | Runs all ten steps on the `Test` root. Then runs a second time to check kept captions, changes one Title, and removes another Title. | Changes files in the `Test` root. Skips if the `Test` root is missing. |
+| `tests/test_e2e.py` (read-only test) | real `PicasaGui` | Walks the four E2E folders and checks the `Test` tree is the same before and after. | Does not run the pipeline, change files, or write a pipeline report. |
+| `tests/test_test_results.py` | none | Checks the test result CSV file name and one row per folder. | Does not run the pytest hook or Picasa. |
 
 Run the whole suite:
 
@@ -184,11 +274,13 @@ Run the whole suite:
 python -m pytest
 ```
 
-Run the E2E test alone:
+Run the complete E2E test and the read-only E2E test:
 
 ```
 python -m pytest tests/test_e2e.py -v -s
 ```
+
+See "How to run the complete E2E test" above for the full steps.
 
 The real Picasa tests skip on a system that is not Windows, when the
 Picasa 3 executable is not found, or when Picasa 3 is already open. They need a

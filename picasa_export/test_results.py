@@ -9,7 +9,6 @@ from pathlib import Path
 from .config import TEST_RESULTS_DIR
 
 FIELDNAMES = [
-    "run_at",
     "test_name",
     "status",
     "duration_seconds",
@@ -45,7 +44,6 @@ def save_test_result(
         for index, name in enumerate(names):
             writer.writerow(
                 {
-                    "run_at": now.isoformat(timespec="seconds"),
                     "test_name": test_name,
                     "status": status,
                     "duration_seconds": float(duration_seconds),

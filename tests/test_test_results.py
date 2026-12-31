@@ -34,7 +34,6 @@ def test_save_test_result_writes_one_row_per_folder(tmp_path: Path):
         assert row["test_name"] == "test_name"
         assert row["status"] == "failed"
         assert row["duration_seconds"] == "1.5"
-        assert row["run_at"] == "2026-12-30T09:05:59"
     assert rows[0]["message"] == "boom"
     assert rows[1]["message"] == ""
     assert rows[2]["message"] == ""
