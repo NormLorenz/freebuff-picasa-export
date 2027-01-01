@@ -57,8 +57,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--picasa-exe",
         type=Path,
-        default=DEFAULT_PICASA_EXE,
-        help=f"Picasa 3 executable (default: {DEFAULT_PICASA_EXE})",
+        default=None,
+        help=(
+            "Picasa 3 executable (default: PICASA_EXE, then "
+            f"{DEFAULT_PICASA_EXE})"
+        ),
     )
     parser.add_argument(
         "--skip-gui",

@@ -29,12 +29,12 @@ from conftest import set_photo_caption
 
 from picasa_export.calibration import WINDOW_TITLE
 from picasa_export.config import (
+    BOTTOM_FOLDER,
     DEFAULT_PICASA_EXE,
     E2E_DB_PATH,
     E2E_FOLDER_COUNT,
     E2E_FOLDERS,
     E2E_ROOT,
-    FOLDER_COUNT,
     REPORTS_DIR_NAME,
 )
 from picasa_export.filesystem import (
@@ -91,7 +91,7 @@ def _tree_snapshot(root: Path) -> dict[str, tuple]:
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Picasa 3 runs only on Windows")
 def test_e2e_walk_four_folders_read_only(request):
-    """Walk the four E2E folders through Picasa without changing files."""
+    """Walk from the top to the bottom folder without changing files."""
     # The conftest hook reads this list and saves it in the result CSV.
     walked: list[str] = []
     request.node.walked_folders = walked
@@ -109,13 +109,18 @@ def test_e2e_walk_four_folders_read_only(request):
     try:
         gui.open()
         gui.resize_window()
-        names = gui.walk_folders(None, wanted_names=E2E_FOLDERS)
+        names = gui.walk_folders(
+            None, bottom_name=BOTTOM_FOLDER, wanted_names=E2E_FOLDERS
+        )
     finally:
         walked.extend(gui.walked_names)
         gui.close()
 
     assert gui._window is None
     assert names, "No folder names were read"
+    assert any(PicasaGui._folder_matches(actual, BOTTOM_FOLDER) for actual in names), (
+        f"The walk did not reach {BOTTOM_FOLDER!r}; last names: {names[-5:]!r}"
+    )
     for expected in E2E_FOLDERS:
         assert any(PicasaGui._folder_matches(actual, expected) for actual in names), (
             f"Expected folder {expected!r} was not found in {names!r}"
@@ -143,7 +148,7 @@ def test_e2e_pipeline_on_test_root():
         root=E2E_ROOT,
         reports_dir=reports_dir,
         db_path=db_path,
-        folder_count=FOLDER_COUNT,
+        folder_count=None,
         target_folders=E2E_FOLDERS,
         run_gui=True,
         clean_empty=True,

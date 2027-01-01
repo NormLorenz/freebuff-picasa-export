@@ -11,7 +11,6 @@ from .captions import sync_captions
 from .config import (
     BOTTOM_FOLDER,
     DEFAULT_DB_PATH,
-    DEFAULT_PICASA_EXE,
     FOLDER_COUNT,
     PICASA_ROOT,
     REPORTS_DIR_NAME,
@@ -27,12 +26,15 @@ from .photo_metadata import harvest_photo_captions
 from .report import Report
 
 
+MAX_WALK_ROWS = 10000
+
+
 @dataclass
 class PipelineConfig:
     root: Path = PICASA_ROOT
     reports_dir: Path = Path(REPORTS_DIR_NAME)
     db_path: Path = DEFAULT_DB_PATH
-    folder_count: int = FOLDER_COUNT
+    folder_count: int | None = FOLDER_COUNT
     target_folders: tuple[str, ...] | None = None
     bottom_folder: str | None = BOTTOM_FOLDER
     run_gui: bool = True
@@ -108,7 +110,13 @@ def _run_gui_steps(
         targets = tuple(config.target_folders) if config.target_folders else None
         found: list[str] = []
         processed = 0
-        for row in range(config.folder_count):
+        max_rows = config.folder_count
+        row = 0
+        while max_rows is None or row < max_rows:
+            # A safety cap when no folder count is set.  The walk should stop
+            # at the bottom folder or when all target folders are found.
+            if max_rows is None and row >= MAX_WALK_ROWS:
+                break
             name = driver.current_folder_name()
             if targets is not None:
                 match = None
@@ -134,9 +142,10 @@ def _run_gui_steps(
                 and PicasaGui._folder_matches(name, config.bottom_folder)
             ):
                 break
-            if row < config.folder_count - 1:
+            row += 1
+            if max_rows is None or row < max_rows:
                 driver.next_folder()
-                report.add(6, "next_folder", "ok", detail=f"to row {row + 2}")
+                report.add(6, "next_folder", "ok", detail=f"to row {row + 1}")
         if targets is not None:
             missing = [target for target in targets if target not in found]
             if missing:
@@ -194,10 +203,7 @@ def run_pipeline(
     if config.run_gui:
         if driver is None:
             layout = load_layout(config.layout_path)
-            driver = PicasaGui(
-                layout=layout,
-                exe_path=config.picasa_exe or DEFAULT_PICASA_EXE,
-            )
+            driver = PicasaGui(layout=layout, exe_path=config.picasa_exe)
         gui_error = _run_gui_steps(config, report, driver)
     else:
         report.add(2, "open_picasa", "skipped", detail="GUI steps disabled")

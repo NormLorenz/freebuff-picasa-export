@@ -839,8 +839,9 @@ class PicasaGui(PicasaDriver):
         name with OCR.  It writes one name per line to *output_path* when an
         output path is given.  It stops in one of these ways:
 
-        - when every name in *wanted_names* has been seen,
-        - at a row that starts with *bottom_name* when it is given,
+        - at a row that starts with *bottom_name* when it is given (the walk
+          continues to the bottom even when all *wanted_names* are found),
+        - when every name in *wanted_names* has been seen and *bottom_name* is None,
         - after *down_steps* Down presses when it is given,
         - after *max_folders* rows.
 
@@ -891,15 +892,16 @@ class PicasaGui(PicasaDriver):
                         name, target
                     ):
                         found_wanted.append(target)
-                if len(found_wanted) == len(wanted):
+                if len(found_wanted) == len(wanted) and bottom_name is None:
                     return names
             if bottom_name is not None and self._folder_matches(name, bottom_name):
                 if wanted is not None:
                     missing = [t for t in wanted if t not in found_wanted]
-                    raise LookupError(
-                        "Folder(s) not found before bottom folder "
-                        f"{bottom_name!r}: {missing!r}"
-                    )
+                    if missing:
+                        raise LookupError(
+                            "Folder(s) not found before bottom folder "
+                            f"{bottom_name!r}: {missing!r}"
+                        )
                 return names
             if down_steps is not None and down_presses >= down_steps:
                 if wanted is not None:

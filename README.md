@@ -13,7 +13,7 @@ The application is written in Python. Starting from the root folder
    that have only `.picasa.ini` and `.picasaoriginals` files).
 2. Open the Picasa application and resize it to the correct dimensions (see the
    picture below, which is used for calibration).
-3. Go to the top of the Picasa 'Folders' section to a folder whose name starts
+3. Move to the top of the Picasa 'Folders' section to a folder whose name starts
    with '20000217' and select that folder.
 4. Right-click 'Select All Pictures'.
 5. If the Save action is not greyed out, click the 'Save (Ctrl+S)' action. Answer
