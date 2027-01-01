@@ -209,6 +209,50 @@ def test_folder_move_uses_alphabetical_order():
     assert PicasaGui._folder_move(lines[3:], 20, "tasty dishes", 22.0) is None
 
 
+def test_folder_move_uses_selected_row_name():
+    # A parent row above folder1 sorts after it, so the neighbours alone would
+    # point Up.  The selected row name must win: folder1 is the target.
+    lines = [
+        (56, "Test (4)"),
+        (122, "folder2 (1)"),
+        (144, "subfolder1 (1)"),
+    ]
+    assert PicasaGui._folder_move(
+        lines, 100, "folder1", 22.0, selected_key="folder1"
+    ) == 0
+    # Without the selected row name the parent row above points Up.
+    assert PicasaGui._folder_move(lines, 100, "folder1", 22.0) == -1
+    # From folder2 the target folder1 is one row Up.
+    assert PicasaGui._folder_move(
+        lines[:2], 120, "folder1", 22.0, selected_key="folder2"
+    ) == -1
+    # A different selected row keeps the alphabetical neighbour move.
+    assert PicasaGui._folder_move(
+        lines, 100, "zz", 22.0, selected_key="folder1"
+    ) == 2
+
+
+def test_folder_move_steps_toward_target_when_selected_is_between_neighbours():
+    # fireplace is one row above folder1.  The rows below sort after folder1,
+    # so the target lies between the neighbours.  The selected row is not the
+    # target, so the code moves Down toward folder1.
+    lines = [
+        (56, "Family (2)"),
+        (122, "Garden (3)"),
+    ]
+    assert PicasaGui._folder_move(
+        lines, 100, "folder1", 22.0, selected_key="fireplace"
+    ) == 1
+    # From a row below folder1 the code moves Up.
+    assert PicasaGui._folder_move(
+        lines, 100, "folder1", 22.0, selected_key="garden"
+    ) == -1
+    # A misread digit 1 (letter l) still matches the target.
+    assert PicasaGui._folder_move(
+        lines, 100, "folder1", 22.0, selected_key="folderl"
+    ) == 0
+
+
 def test_save_enabled_detection_from_pixels():
     layout = load_layout()
     blue_icon = [(197, 206, 222)] * 100 + [(0, 120, 220)] * 80 + [(240, 240, 240)] * 100

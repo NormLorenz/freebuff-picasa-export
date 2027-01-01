@@ -36,6 +36,7 @@ from picasa_export.config import (
     E2E_FOLDERS,
     E2E_ROOT,
     REPORTS_DIR_NAME,
+    SAVE_FOLDER,
 )
 from picasa_export.filesystem import (
     find_empty_folders,
@@ -77,16 +78,31 @@ def _rows(report, action: str):
     return [row for row in report.rows if row.action == action]
 
 
-def _tree_snapshot(root: Path) -> dict[str, tuple]:
+def _tree_snapshot(root: Path, skip_folder: str | None = None) -> dict[str, tuple]:
     snapshot: dict[str, tuple] = {}
     for path in sorted(root.rglob("*")):
         key = path.relative_to(root).as_posix()
+        if skip_folder is not None and (
+            key == skip_folder or key.startswith(skip_folder + "/")
+        ):
+            continue
         if path.is_dir():
             snapshot[key] = ("dir",)
         else:
             info = path.stat()
             snapshot[key] = ("file", info.st_size, info.st_mtime_ns)
     return snapshot
+
+
+def _wait_until_window_closed(timeout: float = 10.0) -> bool:
+    import time
+
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if not _picasa_window_open():
+            return True
+        time.sleep(0.5)
+    return not _picasa_window_open()
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Picasa 3 runs only on Windows")
@@ -127,6 +143,66 @@ def test_e2e_walk_four_folders_read_only(request):
         )
     assert _tree_snapshot(E2E_ROOT) == before, (
         "The read-only E2E test changed files in the Test root"
+    )
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Picasa 3 runs only on Windows")
+def test_e2e_save_action_selected_folder():
+    """Steps 2 through 7 only, on the selected folder ``SAVE_FOLDER``."""
+    exe = _picasa_exe()
+    if not exe.exists():
+        pytest.skip(f"Picasa 3 not found at {exe}. Start Picasa 3 or set PICASA_EXE.")
+    if not E2E_ROOT.is_dir():
+        pytest.skip(f"E2E root not found: {E2E_ROOT}")
+    if not (E2E_ROOT / SAVE_FOLDER).is_dir():
+        pytest.skip(f"Save folder not found: {E2E_ROOT / SAVE_FOLDER}")
+    if _picasa_window_open():
+        pytest.skip("Picasa 3 is already open; close it before running this test.")
+
+    before = _tree_snapshot(E2E_ROOT, skip_folder=SAVE_FOLDER)
+    gui = PicasaGui(exe_path=exe, open_timeout=30.0)
+    name = ""
+    saved = False
+    try:
+        # Step 2: open Picasa 3 and resize the window.
+        gui.open()
+        print("[save_action] opened Picasa 3", flush=True)
+        gui.resize_window()
+        print("[save_action] resized window", flush=True)
+
+        # Step 3: select the folder in the Picasa Folders list.
+        gui.select_folder(SAVE_FOLDER)
+        name = gui.read_selected_folder_name()
+        print(f"[save_action] selected folder {name!r}", flush=True)
+
+        # Step 4: select all pictures in the selected folder.
+        gui.select_all_pictures()
+        print("[save_action] selected all pictures", flush=True)
+
+        # Step 5: right-click the first picture. If the Save action is not
+        # greyed out, click 'Save (Ctrl+S)' and answer the dialog.
+        saved = gui.click_save_if_enabled()
+        state = (
+            "right-clicked the first picture, clicked Save (Ctrl+S) "
+            "and answered the dialog"
+            if saved
+            else "right-clicked the first picture; Save is greyed out"
+        )
+        print(f"[save_action] {state}", flush=True)
+    finally:
+        # Steps 6 and 7: no next folder, so close Picasa 3.
+        gui.close()
+        print("[save_action] closed Picasa 3", flush=True)
+
+    assert gui._window is None
+    assert _wait_until_window_closed(), "Picasa 3 window is still open"
+    assert name, "No selected folder name was read"
+    assert PicasaGui._folder_matches(name, SAVE_FOLDER), (
+        f"Selected folder {name!r} does not match {SAVE_FOLDER!r}"
+    )
+    assert isinstance(saved, bool)
+    assert _tree_snapshot(E2E_ROOT, skip_folder=SAVE_FOLDER) == before, (
+        "The Save Action E2E test changed files outside " + SAVE_FOLDER
     )
 
 

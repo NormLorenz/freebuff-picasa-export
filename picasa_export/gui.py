@@ -251,7 +251,8 @@ class PicasaGui(PicasaDriver):
         pyautogui.hotkey("ctrl", "a", interval=0.1)
         self._wait()
 
-    def click_save_if_enabled(self) -> bool:
+    def _save_icon_enabled(self) -> bool:
+        """Return True when the Save icon in the toolbar is not greyed out."""
         window = self._require_window()
         pyautogui = self._pyautogui()
         cx, cy = self._point(self.layout.save_icon_center)
@@ -265,9 +266,60 @@ class PicasaGui(PicasaDriver):
         )
         box = (cx - half_w, cy - half_h, 2 * half_w, 2 * half_h)
         image = pyautogui.screenshot(region=box).convert("RGB")
-        if not save_enabled_from_pixels(list(image.getdata()), self.layout):
+        return save_enabled_from_pixels(list(image.getdata()), self.layout)
+
+    def _menu_save_item(self, x: int, y: int) -> tuple[int, int] | None:
+        """Return the screen point of the 'Save (Ctrl+S)' menu item.
+
+        The context menu opens near the right-click point (*x*, *y*).  The
+        code reads the menu area with OCR and looks for the text 'Save'.
+        """
+        window = self._require_window()
+        pyautogui = self._pyautogui()
+        scale_x = window.width / self.layout.window_width
+        scale_y = window.height / self.layout.window_height
+        left = max(window.left, x - 20)
+        top = max(window.top, y - 20)
+        right = min(
+            window.left + window.width, x + round(self.layout.menu_width * scale_x)
+        )
+        bottom = min(
+            window.top + window.height, y + round(self.layout.menu_height * scale_y)
+        )
+        if right <= left or bottom <= top:
+            return None
+        image = pyautogui.screenshot(
+            region=(left, top, right - left, bottom - top)
+        ).convert("RGB")
+        for line_x, line_y, text in self._ocr_lines(image):
+            if "save" in text.lower():
+                return left + line_x, top + line_y
+        return None
+
+    def click_save_if_enabled(self) -> bool:
+        """Step 5: right-click the first picture and click 'Save (Ctrl+S)'.
+
+        The Save icon in the folder toolbar shows when the Save action is
+        enabled.  When the icon is greyed out, the code closes the picture
+        context menu and returns False.  Otherwise it clicks the 'Save
+        (Ctrl+S)' item in the context menu and answers the 'Save changes to
+        disk?' dialog.
+        """
+        pyautogui = self._pyautogui()
+        enabled = self._save_icon_enabled()
+        x, y = self._point(self.layout.first_picture)
+        pyautogui.rightClick(x, y)
+        self._wait()
+        if not enabled:
+            pyautogui.press("esc")
+            self._wait()
             return False
-        pyautogui.click(cx, cy)
+        item = self._menu_save_item(x, y)
+        if item is None:
+            pyautogui.press("esc")
+            self._wait()
+            raise LookupError("Save item not found in the picture context menu")
+        pyautogui.click(*item)
         self._wait()
         self._confirm_save_dialog()
         return True
@@ -673,6 +725,11 @@ class PicasaGui(PicasaDriver):
         )
         return float(gaps[len(gaps) // 2]) if gaps else 22.0
 
+    @staticmethod
+    def _ocr_key(text: str) -> str:
+        """Return a sort key with common OCR digit-1 errors fixed."""
+        return re.sub(r"[li|!]", "1", PicasaGui._folder_sort_key(text))
+
     @classmethod
     def _folder_move(
         cls,
@@ -680,25 +737,38 @@ class PicasaGui(PicasaDriver):
         center: int,
         target_key: str,
         pitch: float,
+        selected_key: str | None = None,
     ) -> int | None:
         """Return the row moves toward the folder *target_key*.
 
-        *lines* holds (y, text) for the visible unselected rows.  The result is
-        negative for Up, positive for Down, 0 when the selected row is the
-        target, and None when the selected row is at the visible edge and the
-        list must scroll to show more rows.
+        *lines* holds (y, text) for the visible unselected rows.  When
+        *selected_key* is given and equals *target_key*, the selected row is
+        the target and the result is 0.  This check comes first because the
+        row above can be a parent folder, and the parent name can sort after
+        the child.  When the target sorts between the rows above and below,
+        the selected row is only the target when its name matches; otherwise
+        the selected name shows the direction to move, because nested rows
+        are not in flat name order.  The result is negative for Up, positive
+        for Down, 0 when the selected row is the target, and None when the
+        selected row is at the visible edge and the list must scroll to show
+        more rows.
         """
+        target_key = cls._ocr_key(target_key)
+        if selected_key:
+            selected_key = cls._ocr_key(selected_key)
+            if selected_key == target_key:
+                return 0
         gap = pitch * 0.4
         above = sorted(
             (line for line in lines if line[0] < center - gap), reverse=True
         )
         below = sorted(line for line in lines if line[0] > center + gap)
-        prev_key = cls._folder_sort_key(above[0][1]) if above else None
-        next_key = cls._folder_sort_key(below[0][1]) if below else None
+        prev_key = cls._ocr_key(above[0][1]) if above else None
+        next_key = cls._ocr_key(below[0][1]) if below else None
         if prev_key is not None and target_key <= prev_key:
             steps = 1
             for index, (_, text) in enumerate(above, start=1):
-                if cls._folder_sort_key(text) >= target_key:
+                if cls._ocr_key(text) >= target_key:
                     steps = index
                 else:
                     break
@@ -706,12 +776,14 @@ class PicasaGui(PicasaDriver):
         if next_key is not None and target_key >= next_key:
             steps = 1
             for index, (_, text) in enumerate(below, start=1):
-                if cls._folder_sort_key(text) <= target_key:
+                if cls._ocr_key(text) <= target_key:
                     steps = index
                 else:
                     break
             return steps
         if prev_key is not None and next_key is not None:
+            if selected_key:
+                return 1 if target_key > selected_key else -1
             return 0
         return None
 
@@ -749,7 +821,7 @@ class PicasaGui(PicasaDriver):
         """
         pyautogui = self._pyautogui()
         pattern = re.compile(re.escape(name), re.IGNORECASE)
-        target_key = self._folder_sort_key(name)
+        target_key = self._ocr_key(name)
         deadline = time.monotonic() + timeout
 
         x, y = self._point(self.layout.folder_list_center)
@@ -769,7 +841,23 @@ class PicasaGui(PicasaDriver):
                 raise LookupError(f"No selected row in Picasa folder list: {name}")
             lines = [(line_y, text) for _, line_y, text in rows]
             pitch = self._row_pitch(sorted(lines))
-            move = self._folder_move(lines, center, target_key, pitch)
+            selected = self._read_selected_text(image, center)
+            if self._folder_matches(selected, name):
+                print(
+                    f"[select_folder] pass {pass_no}: found row at "
+                    f"y={center}: {selected!r}",
+                    flush=True,
+                )
+                self._click_row(region, center)
+                return
+            selected_key = (
+                self._ocr_key(selected)
+                if self._has_name_part(selected)
+                else ""
+            )
+            move = self._folder_move(
+                lines, center, target_key, pitch, selected_key or None
+            )
             signature = (center, tuple(text for _, _, text in rows))
             seen[signature] = seen.get(signature, 0) + 1
             print(
@@ -778,13 +866,11 @@ class PicasaGui(PicasaDriver):
                 flush=True,
             )
             if seen[signature] >= 3:
-                selected = self._read_selected_text(image, center)
                 raise LookupError(
                     f"Folder search is looping: {name} "
                     f"(selected row reads {selected!r})"
                 )
             if move == 0:
-                selected = self._read_selected_text(image, center)
                 print(
                     f"[select_folder] found row at y={center}: {selected!r}",
                     flush=True,
@@ -801,7 +887,6 @@ class PicasaGui(PicasaDriver):
                 self._wheel(1 if scrolling_up else -1)
                 _, _, center_after, rows_after = self._folder_view()
                 if center_after == center and rows_after == rows:
-                    selected = self._read_selected_text(image, center)
                     if selected and pattern.search(selected):
                         self._click_row(region, center)
                         return

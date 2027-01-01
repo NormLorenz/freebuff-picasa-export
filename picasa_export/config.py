@@ -16,6 +16,9 @@ E2E_FOLDERS = (
 E2E_FOLDER_COUNT = len(E2E_FOLDERS)
 E2E_DB_PATH = Path("data") / "captions_e2e.db"
 
+# Selected Picasa folder for the Save Action E2E test.
+SAVE_FOLDER = "folder1"
+
 # Folder that stores timestamped CSV files with results of the read-only E2E test.
 TEST_RESULTS_DIR = Path("reports")
 

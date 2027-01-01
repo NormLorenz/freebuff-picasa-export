@@ -8,7 +8,7 @@ between file system folders and Picasa folders.
 The E2E tests must use the same architecture and code that is used in production code. It
 should not call any private shortcuts. It runs the real pipeline and the real Picasa driver.
 
-There are two E2E tests, both use the following test folders (`E2E_FOLDERS`),
+There are three E2E tests. The Read Only and Complete tests use the following test folders (`E2E_FOLDERS`),
 
 - `folder1`
 - `subfolder1`
@@ -21,6 +21,17 @@ This test uses the `Picasa Folder Walk Logic` specified below, but doesn't perfo
 ## Complete E2E Test
 This test is more comprehensive and uses steps 1 through 10 specified in the `README.md` file but only uses
 the Picasa (`E2E_FOLDERS`) specified. This test also uses the `(E2E_ROOT)` for the file system root.
+
+## Save Action E2E Test
+This test helps to refine the Picasa `save` action (step 5). It uses one Picasa folder only: the selected
+folder (`SAVE_FOLDER`, default `folder1`). It runs steps 2 through 7 in order and no other steps. It does
+not walk down to other folders, so step 6 (move down one folder) has no next folder. It does not run
+steps 1, 8, 9 or 10.
+
+The test opens Picasa 3, resizes the window, selects `SAVE_FOLDER` with `PicasaGui.select_folder()`,
+selects all pictures, checks the Save state, right-clicks the first picture, clicks the `Save (Ctrl+S)`
+action only when it is not greyed out, and answers the `Save changes to disk?` dialog. Then it closes
+Picasa 3. The test logs what it sees at each step so the save action can be adjusted.
 
 ## Picasa E2E Folder Walk Logic
 Both the `Read Only E2E Test` and the `Complete E2E Test` scroll to `TOP_FOLDER` (`20000217`) first
@@ -37,7 +48,7 @@ The Complete E2E test runs the ten steps in order:
 2. Open Picasa 3 and resize the window to the calibration size (`1102 x 710`).
 3. Select the top folder in the Picasa `Folders` list.
 4. Right-click the photo area and click `Select All Pictures`.
-5. If the Save icon is not greyed out, click `Save (Ctrl+S)` and answer the `Save changes to disk?` dialog.
+5. Right-click the first picture. If the `Save` action is not greyed out, click `Save (Ctrl+S)` and answer the `Save changes to disk?` dialog.
 6. Move down one folder and repeat steps 4 and 5.
 7. Close Picasa 3.
 8. Read the Title (caption) from each photo, then delete all `.picasa.ini` files and `.picasaoriginals` folders.
@@ -46,10 +57,13 @@ The Complete E2E test runs the ten steps in order:
 
 Steps 2 through 7 use only the `E2E_FOLDERS` folders in Picasa. Steps 1, 8 and 9 use only `E2E_ROOT`.
 
+The Save Action E2E test uses only steps 2 through 7, and only on the selected folder `SAVE_FOLDER`.
+
 ## Test data
 
 - File system root (`E2E_ROOT`): `G:\My Drive\Pictures\Test`.
 - Picasa folders (`E2E_FOLDERS`): `folder1`, `subfolder1`, `folder2`, `subfolder2`.
+- Selected folder for the Save Action E2E test (`SAVE_FOLDER`): `folder1`.
 
 Use `E2E_ROOT` for steps 1, 8 and 9. Do not point the E2E test at the production root
 `G:\My Drive\Pictures\Picasa`, because steps 1 and 8 delete working production files.
@@ -87,6 +101,20 @@ The read-only test passes when:
 - the walk continues to `BOTTOM_FOLDER` and finds all four `E2E_FOLDERS` folders;
 - the files and folders under `E2E_ROOT` have the same size and modification time before and after the test.
 
+The Save Action E2E test passes when:
+
+- steps 2 through 7 run with no error, and the Picasa 3 window is closed at the end;
+- `select_folder()` selects `SAVE_FOLDER`, and the test reads the same folder name from Picasa;
+- `select_all_pictures()` selects the pictures in that folder;
+- the Save check gives one result: when `Save` is greyed out, the test right-clicks the first picture
+  and does not click Save; when it is not greyed out, the test right-clicks the first picture, clicks
+  `Save (Ctrl+S)` and answers the `Save changes to disk?` dialog;
+- the files and folders under `E2E_ROOT` outside `SAVE_FOLDER` keep the same size and modification
+  time. Files in `SAVE_FOLDER` can change because Picasa saves them.
+
+The save result on the photos in `SAVE_FOLDER` is checked by hand at first, because the save action is
+still in development.
+
 The Complete E2E test passes when:
 
 - all ten steps run with no `gui_error` and no row with `status` = `failed`;
@@ -110,6 +138,7 @@ start" is not met.
 - 2027-01-01: the Read Only E2E test (`test_e2e_walk_four_folders_read_only`) passed. The walk
   reached `BOTTOM_FOLDER`, found all four `E2E_FOLDERS`, and left `E2E_ROOT` unchanged.
 - The Complete E2E test has not been run on the real Picasa 3 yet.
+- The Save Action E2E test (`test_e2e_save_action_selected_folder`) is written but has not been run on the real Picasa 3 yet.
 
 ## How to run
 
@@ -134,7 +163,13 @@ Run only the read-only test:
 python -m pytest tests/test_e2e.py -k read_only -v -s
 ```
 
-Run both E2E tests (read-only first, then complete):
+Run only the Save Action E2E test:
+
+```
+python -m pytest tests/test_e2e.py -k save_action -v -s
+```
+
+Run all E2E tests (read-only first, then complete, then save action):
 
 ```
 python -m pytest tests/test_e2e.py -v -s
@@ -229,6 +264,11 @@ python -m pytest tests/test_picasa_launch.py -v
   two OCR reads.
 - A folder that OCR cannot read can stop the walk. The walk saves `reports/folders.fail.png`
   and shows the visible rows in the error text.
-- `tests/test_picasa_save.py` is on hold and marked `skip`.
+- `tests/test_picasa_save.py` is on hold and marked `skip`. The Save Action E2E test is the planned
+  replacement for it.
+- The Save Action E2E test right-clicks the first picture at `first_picture` (`398, 284`) and finds the
+  `Save (Ctrl+S)` menu item with OCR. These values are not yet checked against the real Picasa window.
+- The Save Action E2E test has not been run on the real Picasa 3 yet. It needs the same Windows desktop,
+  Picasa 3 and `E2E_ROOT` as the other real Picasa tests.
 - The Complete E2E test changes files in `E2E_ROOT`. Use a copy of the photos.
 - A missing folder can cause a long folder walk of 30 minutes or more.

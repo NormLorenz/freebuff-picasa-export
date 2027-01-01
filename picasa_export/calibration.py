@@ -52,8 +52,15 @@ class PicasaLayout:
     photo_right_click: Point = Point(600, 430)
     select_all_menu_offset: Point = Point(46, 18)
 
-    # "Save (Ctrl+S)" floppy icon in the folder toolbar.
-    # In the screenshot the icon is disabled (grey-blue): 59 colourful pixels.
+    # First picture thumbnail in the photo grid.  Step 5 right-clicks it.
+    first_picture: Point = Point(398, 284)
+    # Size of the picture context menu to search from the click point.
+    menu_width: int = 420
+    menu_height: int = 360
+
+    # "Save (Ctrl+S)" floppy icon in the folder toolbar.  It shows when the
+    # Save action is enabled.  In the screenshot the icon is disabled
+    # (grey-blue): 59 colourful pixels.
     save_icon_center: Point = Point(458, 154)
     save_icon_half_width: int = 12
     save_icon_half_height: int = 12
