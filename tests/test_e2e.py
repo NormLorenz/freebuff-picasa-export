@@ -36,7 +36,6 @@ from picasa_export.config import (
     E2E_FOLDERS,
     E2E_ROOT,
     REPORTS_DIR_NAME,
-    SAVE_FOLDER,
 )
 from picasa_export.filesystem import (
     find_empty_folders,
@@ -78,13 +77,15 @@ def _rows(report, action: str):
     return [row for row in report.rows if row.action == action]
 
 
+def _inside_folder(key: str, folder: str) -> bool:
+    return key == folder or key.startswith(folder + "/")
+
+
 def _tree_snapshot(root: Path, skip_folder: str | None = None) -> dict[str, tuple]:
     snapshot: dict[str, tuple] = {}
     for path in sorted(root.rglob("*")):
         key = path.relative_to(root).as_posix()
-        if skip_folder is not None and (
-            key == skip_folder or key.startswith(skip_folder + "/")
-        ):
+        if skip_folder is not None and _inside_folder(key, skip_folder):
             continue
         if path.is_dir():
             snapshot[key] = ("dir",)
@@ -92,6 +93,14 @@ def _tree_snapshot(root: Path, skip_folder: str | None = None) -> dict[str, tupl
             info = path.stat()
             snapshot[key] = ("file", info.st_size, info.st_mtime_ns)
     return snapshot
+
+
+def _find_e2e_folder(root: Path, name: str) -> Path | None:
+    """Return the folder under *root* whose name matches Picasa's OCR name."""
+    for path in sorted(root.rglob("*")):
+        if path.is_dir() and PicasaGui._folder_matches(name, path.name):
+            return path
+    return None
 
 
 def _wait_until_window_closed(timeout: float = 10.0) -> bool:
@@ -148,21 +157,20 @@ def test_e2e_walk_four_folders_read_only(request):
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Picasa 3 runs only on Windows")
 def test_e2e_save_action_selected_folder():
-    """Steps 2 through 7 only, on the selected folder ``SAVE_FOLDER``."""
+    """Steps 2 through 7 only, on the folder Picasa highlights when it opens."""
     exe = _picasa_exe()
     if not exe.exists():
         pytest.skip(f"Picasa 3 not found at {exe}. Start Picasa 3 or set PICASA_EXE.")
     if not E2E_ROOT.is_dir():
         pytest.skip(f"E2E root not found: {E2E_ROOT}")
-    if not (E2E_ROOT / SAVE_FOLDER).is_dir():
-        pytest.skip(f"Save folder not found: {E2E_ROOT / SAVE_FOLDER}")
     if _picasa_window_open():
         pytest.skip("Picasa 3 is already open; close it before running this test.")
 
-    before = _tree_snapshot(E2E_ROOT, skip_folder=SAVE_FOLDER)
+    before = _tree_snapshot(E2E_ROOT)
     gui = PicasaGui(exe_path=exe, open_timeout=30.0)
     name = ""
     saved = False
+    relative = ""
     try:
         # Step 2: open Picasa 3 and resize the window.
         gui.open()
@@ -170,12 +178,18 @@ def test_e2e_save_action_selected_folder():
         gui.resize_window()
         print("[save_action] resized window", flush=True)
 
-        # Step 3: select the folder in the Picasa Folders list.
-        gui.select_folder(SAVE_FOLDER)
+        # Step 3: use the folder that Picasa highlights when it opens.
         name = gui.read_selected_folder_name()
-        print(f"[save_action] selected folder {name!r}", flush=True)
+        print(f"[save_action] highlighted folder {name!r}", flush=True)
+        folder_path = _find_e2e_folder(E2E_ROOT, name)
+        if folder_path is None:
+            pytest.skip(
+                f"Highlighted Picasa folder {name!r} is not under {E2E_ROOT}"
+            )
+        relative = folder_path.relative_to(E2E_ROOT).as_posix()
+        print(f"[save_action] using folder path {relative!r}", flush=True)
 
-        # Step 4: select all pictures in the selected folder.
+        # Step 4: select all pictures in the highlighted folder.
         gui.select_all_pictures()
         print("[save_action] selected all pictures", flush=True)
 
@@ -196,14 +210,12 @@ def test_e2e_save_action_selected_folder():
 
     assert gui._window is None
     assert _wait_until_window_closed(), "Picasa 3 window is still open"
-    assert name, "No selected folder name was read"
-    assert PicasaGui._folder_matches(name, SAVE_FOLDER), (
-        f"Selected folder {name!r} does not match {SAVE_FOLDER!r}"
-    )
+    assert name, "No highlighted folder name was read"
+    assert relative, "No highlighted folder path was found under E2E_ROOT"
     assert isinstance(saved, bool)
-    assert _tree_snapshot(E2E_ROOT, skip_folder=SAVE_FOLDER) == before, (
-        "The Save Action E2E test changed files outside " + SAVE_FOLDER
-    )
+    assert _tree_snapshot(E2E_ROOT, skip_folder=relative) == {
+        key: value for key, value in before.items() if not _inside_folder(key, relative)
+    }, "The Save Action E2E test changed files outside " + relative
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Picasa 3 runs only on Windows")

@@ -48,9 +48,12 @@ class PicasaLayout:
     # Point inside the folder list.  The mouse wheel scrolls the list here.
     folder_list_center: Point = Point(140, 360)
 
-    # Right-click inside the photo area, then click the context menu item.
-    photo_right_click: Point = Point(600, 430)
-    select_all_menu_offset: Point = Point(46, 18)
+    # Right-click the header area of the highlighted folder at the top of the
+    # photo pane.  Clicking in another folder section moves the selection down
+    # to that folder.  The folder context menu then opens at the click point.
+    photo_right_click: Point = Point(600, 120)
+    # The 'Select All Pictures' item is the second row of the folder menu.
+    select_all_menu_offset: Point = Point(60, 43)
 
     # First picture thumbnail in the photo grid.  Step 5 right-clicks it.
     first_picture: Point = Point(398, 284)
@@ -59,9 +62,11 @@ class PicasaLayout:
     menu_height: int = 360
 
     # "Save (Ctrl+S)" floppy icon in the folder toolbar.  It shows when the
-    # Save action is enabled.  In the screenshot the icon is disabled
-    # (grey-blue): 59 colourful pixels.
-    save_icon_center: Point = Point(458, 154)
+    # Save action is enabled.  In the reference screenshot the icon is
+    # disabled (grey-blue): 59 colourful pixels.  The live Picasa window has
+    # a left frame inset, so the icon sits at x=470: enabled 138 colourful
+    # pixels, disabled about 60.
+    save_icon_center: Point = Point(470, 154)
     save_icon_half_width: int = 12
     save_icon_half_height: int = 12
     # The icon has colour when enabled.  It is grey when disabled.
