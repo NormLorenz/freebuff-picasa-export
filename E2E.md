@@ -1,8 +1,7 @@
 # Picasa Export - End-to-End (E2E) Tests
 
 This document describes the end-to-end test for the Picasa Export Python application. The
-application steps 1 through 10 are described in the `README.md`. The discovery work and the
-proof of concept are described in the `POC.md`. The application must make a clear distinction
+application steps 1 through 10 are described in the `README.md`. The application must make a clear distinction
 between file system folders and Picasa folders.
 
 The E2E tests must use the same architecture and code that is used in production code. It
@@ -36,8 +35,7 @@ Then it closes Picasa 3. The test logs what it sees at each step so the save act
 
 To keep the highlighted folder selected, the test opens the folder context menu inside the header area
 of that folder at the top of the photo pane (`photo_right_click`, `600, 120`), then clicks
-`Select All Pictures` (the second item, offset `60, 43`). A right-click in a lower folder section
-selects that other folder and moves down one folder.
+`Select All Pictures` (the second item, offset `60, 43`).
 
 ## Picasa E2E Folder Walk Logic
 Both the `Read Only E2E Test` and the `Complete E2E Test` scroll to `TOP_FOLDER` (`20000217`) first
@@ -226,8 +224,6 @@ The unit tests use the `Export` root and folder names based on `TOP_FOLDER` (`20
 | `tests/test_report_cli.py` | none | Report name and columns, CLI exit codes, and `--skip-gui`. |
 | `tests/test_gui.py` | `FakePicasaDriver` | Calibration scaling, layout overrides, Save icon detection, OCR helpers, folder loop, target filtering, bottom-folder stop, close on error. |
 | `tests/test_picasa_launch.py` | real `PicasaGui` | Opens Picasa 3, checks the window, closes it. |
-| `tests/test_picasa_save.py` | real `PicasaGui` | Selects `Test (1)`, selects all pictures, saves with `Ctrl+S`. Marked `skip` (on hold). |
-| `tests/test_picasa_folders.py` | real `PicasaGui` | Walks from `20000217` down 50 rows and writes `reports/folders.txt`. |
 | `tests/test_test_results.py` | none | Test result CSV name and one row per folder. |
 
 Run the whole suite:
@@ -249,10 +245,6 @@ and removes it after each read.
 | Variable | Default | Use |
 | --- | --- | --- |
 | `PICASA_EXE` | `C:\Program Files (x86)\Google\Picasa3\Picasa3.exe` | Picasa 3 executable |
-| `PICASA_TEST_FOLDER` | `Test` | Folder name prefix for `test_picasa_save.py` |
-| `PICASA_TOP_FOLDER` | `20000217` | Top folder name for `test_picasa_folders.py` |
-| `PICASA_DOWN_STEPS` | `50` | Number of `Down` presses for `test_picasa_folders.py` |
-| `PICASA_FOLDERS_FILE` | `reports/folders.txt` | Output file for `test_picasa_folders.py` |
 
 Example in Git Bash:
 
@@ -270,8 +262,6 @@ python -m pytest tests/test_picasa_launch.py -v
   two OCR reads.
 - A folder that OCR cannot read can stop the walk. The walk saves `reports/folders.fail.png`
   and shows the visible rows in the error text.
-- `tests/test_picasa_save.py` is on hold and marked `skip`. The Save Action E2E test is the planned
-  replacement for it.
 - The Save Action E2E test right-clicks the first picture at `first_picture` (`398, 284`) and finds the
   `Save (Ctrl+S)` menu item with OCR. The Save icon center is `470, 154` in the live resized window:
   the enabled icon has 138 colourful pixels and the disabled icon about 60.
